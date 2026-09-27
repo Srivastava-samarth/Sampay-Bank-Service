@@ -9,6 +9,7 @@ import (
 	"sampay-bank/repository"
 	"sampay-bank/routes"
 	"sampay-bank/services"
+	"sampay-bank/temporal"
 
 	"github.com/gin-gonic/gin"
 )
@@ -30,6 +31,12 @@ func main(){
 	service := services.NewServices(repo)
 	controller := controllers.NewControllers(service)
 	_ = routes.NewRouter(controller)
+
+	temporalClient, err := temporal.NewClient(&cfg.Temporal)
+	if err != nil {
+		log.Fatalf("Failed to create Temporal client: %v", err)
+	}
+	defer temporalClient.Close()
 
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
