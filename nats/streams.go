@@ -28,3 +28,16 @@ func (c *Client) CreateBankingEventsStream(
 
 	return stream, nil
 }
+
+func (c *Client) DeleteBankingEventsStream(
+	ctx context.Context,
+) error {
+	if err := c.js.DeleteStream(ctx, BankingEventsStream); err != nil {
+		return fmt.Errorf(
+			"delete banking events stream: %w",
+			err,
+		)
+	}
+
+	return nil
+}

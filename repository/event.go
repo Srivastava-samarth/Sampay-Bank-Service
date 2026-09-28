@@ -22,6 +22,7 @@ func (r *Repository) CreateEvent(
 		Direction: request.Direction,
 		EventType: request.EventType,
 		Status:    request.Status,
+		Payload:   request.Payload,
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}

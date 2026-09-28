@@ -30,6 +30,7 @@ func StartWorkers(
 
 				w.RegisterActivity(activityRegistry.CreateBankAccount)
 				w.RegisterActivity(activityRegistry.MarkEventFailed)
+				w.RegisterActivity(activityRegistry.PublishBankAccountCreated)
 			},
 		},
 	}

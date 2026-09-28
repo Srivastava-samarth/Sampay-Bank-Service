@@ -22,7 +22,7 @@ func (c *Client) handleCreateBankAccount(
 	msg jetstream.Msg,
 ) error {
 	// decode request
-	var request dto.CreateBankAccountEvent
+	var request *dto.CreateBankAccountEvent
 
 	if err := json.Unmarshal(msg.Data(), &request); err != nil {
 		return fmt.Errorf("unmarshal bank account request: %w", err)
@@ -91,7 +91,7 @@ func (c *Client) handleCreateBankAccount(
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
-			ID:        "bank-account-creation-" + event.ID.String(),
+			ID: "bank-account-creation-" + event.EventID.String(),
 			TaskQueue: temporal.BankAccountCreationTaskQueue,
 		}
 
@@ -100,7 +100,6 @@ func (c *Client) handleCreateBankAccount(
 			workflowOptions,
 			workflows.CreateBankAccountFlow,
 			request,
-			event,
 		)
 
 		if errW != nil {

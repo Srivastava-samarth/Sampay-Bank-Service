@@ -23,7 +23,7 @@ func (r *Repository) CreateBankAccount(
 		BankName:      constants.BankName,
 		IFSCCode:      constants.IFSCCode,
 		AccountType:   bankAccountRequest.AccountType,
-		Balance:       decimal.Zero,
+		Balance:       decimal.NewFromInt(10000),
 		Status:        constants.BankAccountStatusActive,
 		CreatedAt:     time.Now(),
 		UpdatedAt:     time.Now(),

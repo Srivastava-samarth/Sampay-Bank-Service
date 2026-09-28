@@ -13,8 +13,10 @@ import (
 	"sampay-bank/routes"
 	"sampay-bank/services"
 	"sampay-bank/temporal"
+	"sampay-bank/temporal/activities"
 
 	"github.com/gin-gonic/gin"
+	"go.temporal.io/sdk/worker"
 )
 
 func main() {
@@ -61,6 +63,10 @@ func main() {
 	}
 	defer natsClient.Close()
 
+	if err := natsClient.DeleteBankingEventsStream(ctx); err != nil {
+		log.Printf("delete banking events stream: %v", err)
+	}
+
 	// Create/update JetStream stream.
 	_, err = natsClient.CreateBankingEventsStream(ctx)
 	if err != nil {
@@ -79,6 +85,26 @@ func main() {
 		log.Fatalf("failed to consume banking commands: %v", err)
 	}
 	defer consumeContext.Stop()
+
+	activityRegistry := activities.NewRegistry(
+		db,
+		service,
+		repo,
+		natsClient,
+	)
+
+	workers := temporal.StartWorkers(
+		temporalClient,
+		activityRegistry,
+	)
+
+	for _, w := range workers {
+		go func(w worker.Worker) {
+			if err := w.Run(worker.InterruptCh()); err != nil {
+				log.Fatalf("Temporal worker failed: %v", err)
+			}
+		}(w)
+	}
 
 	// Health check.
 	router.GET("/health", func(c *gin.Context) {

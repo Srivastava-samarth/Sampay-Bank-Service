@@ -25,10 +25,6 @@ func (s *Services) CreateEvent(
 		return nil, errors.New("event_type is required")
 	}
 
-	if len(request.Payload) == 0 {
-		return nil, errors.New("payload is required")
-	}
-
 	if request.Status == ""{
 		return nil, errors.New("status is required")
 	}

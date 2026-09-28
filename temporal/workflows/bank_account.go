@@ -67,8 +67,7 @@ func CreateBankAccountFlow(
 	err = workflow.ExecuteActivity(
 		ctx,
 		"PublishBankAccountCreated",
-		result,
-		request.EventID,
+		result.OutboundEventID,
 	).Get(ctx, nil)
 
 	if err != nil {

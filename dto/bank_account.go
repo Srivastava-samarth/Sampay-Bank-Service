@@ -8,6 +8,7 @@ type CreateBankAccountRequest struct {
 }
 
 type CreateBankAccountResult struct {
-	BankAccountID uuid.UUID
-	EventID       uuid.UUID
+	BankAccountID  uuid.UUID
+	EventID        uuid.UUID
+	OutboundEventID uuid.UUID
 }

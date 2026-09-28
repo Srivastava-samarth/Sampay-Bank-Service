@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
 	"sampay-bank/constants"
 	"sampay-bank/dto"
+	"sampay-bank/utils"
 
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -64,9 +67,36 @@ func (r *Registry) CreateBankAccount(
 				)
 			}
 
+			responsePayload := &dto.BankAccountCreatedEvent{
+				EventID:        utils.GenerateUUID(),
+				AccountID:      bankAccount.ID,
+				RequestEventID: request.EventID,
+			}
+
+			payload, err := json.Marshal(responsePayload)
+			if err != nil {
+				return fmt.Errorf("marshal response payload: %w", err)
+			}
+
+			jsonPayload := datatypes.JSON(payload)
+
+			outboundEvent := &dto.CreateEventRequest{
+				EventID:   responsePayload.EventID,
+				EventType: "bank.sampay.account.created",
+				Direction: string(constants.EventDirectionOutbound),
+				Status:    string(constants.EventStatusPending),
+				Payload:   jsonPayload,
+			}
+
+			_, errCE := repo.CreateEvent(ctx, outboundEvent)
+			if errCE != nil {
+				return fmt.Errorf("create outbound event: %w", errCE)
+			}
+
 			result = dto.CreateBankAccountResult{
 				BankAccountID: bankAccount.ID,
 				EventID:       request.EventID,
+				OutboundEventID: outboundEvent.EventID,
 			}
 
 			return nil
@@ -101,32 +131,32 @@ func (r *Registry) MarkEventFailed(
 
 func (r *Registry) PublishBankAccountCreated(
 	ctx context.Context,
-	result dto.CreateBankAccountResult,
-	requestEventID uuid.UUID,
+	eventID uuid.UUID,
 ) error {
-	event := dto.BankAccountCreatedEvent{
-		EventID:        uuid.New(),
-		RequestEventID: requestEventID,
-		AccountID:      result.BankAccountID,
+
+	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	if errE != nil {
+		return errE
 	}
 
-	payload, err := json.Marshal(event)
-	if err != nil {
-		return fmt.Errorf(
-			"marshal bank account created event: %w",
-			err,
-		)
+	if event == nil {
+		return fmt.Errorf("outbound event not found: %s", eventID)
 	}
 
 	if err := r.Publisher.Publish(
 		ctx,
-		"bank.sampay.account.created",
-		payload,
+		event.EventType,
+		event.Payload,
 	); err != nil {
-		return fmt.Errorf(
-			"publish bank account created event: %w",
-			err,
-		)
+		return fmt.Errorf("publish bank account event: %w", err)
+	}
+
+	if _, err := r.Services.UpdateEventStatus(
+		ctx,
+		event.EventID,
+		string(constants.EventStatusProcessed),
+	); err != nil {
+		return fmt.Errorf("mark outbound event completed: %w", err)
 	}
 
 	return nil
