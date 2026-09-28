@@ -1,0 +1,79 @@
+package nats
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+const BankingCommandsConsumer = "BANKING_COMMANDS"
+
+func (c *Client) CreateBankingCommandsConsumer(
+	ctx context.Context,
+) (jetstream.Consumer, error) {
+	consumer, err := c.js.CreateOrUpdateConsumer(
+		ctx,
+		BankingEventsStream,
+		jetstream.ConsumerConfig{
+			Durable:       BankingCommandsConsumer,
+			FilterSubject: "sampay.bank.>",
+			AckPolicy:     jetstream.AckExplicitPolicy,
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"create banking commands consumer: %w",
+			err,
+		)
+	}
+
+	return consumer, nil
+}
+
+func (c *Client) ConsumeBankingCommands(
+	consumer jetstream.Consumer,
+) (jetstream.ConsumeContext, error) {
+	consumeContext, err := consumer.Consume(
+		func(msg jetstream.Msg) {
+			if err := c.handleBankingEvents(msg); err != nil {
+				log.Printf("handle banking event: %v", err)
+				return
+			}
+
+			if err := msg.Ack(); err != nil {
+				log.Printf("ack message: %v", err)
+			}
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"consume banking commands: %w",
+			err,
+		)
+	}
+
+	return consumeContext, nil
+}
+
+func (c *Client) handleBankingEvents(
+	msg jetstream.Msg,
+) error {
+	log.Printf(
+		"received banking event subject=%s data=%s",
+		msg.Subject(),
+		string(msg.Data()),
+	)
+
+	switch msg.Subject() {
+	case "sampay.bank.account.create.requested":
+		return c.handleCreateBankAccount(msg)
+
+	default:
+		return fmt.Errorf(
+			"unsupported banking event subject: %s",
+			msg.Subject(),
+		)
+	}
+}
