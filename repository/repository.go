@@ -13,3 +13,9 @@ func NewRepository(
 		DB: db,
 	}
 }
+
+func (r *Repository) WithTx(tx *gorm.DB) *Repository {
+	return &Repository{
+		DB: tx,
+	}
+}

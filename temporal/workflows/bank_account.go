@@ -1,0 +1,82 @@
+package workflows
+
+import (
+	"fmt"
+	"sampay-bank/dto"
+	"time"
+
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+)
+
+func CreateBankAccountFlow(
+	ctx workflow.Context,
+	request *dto.CreateBankAccountEvent,
+) (*dto.CreateBankAccountResult, error) {
+	activityOptions := workflow.ActivityOptions{
+		StartToCloseTimeout: time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval:    2 * time.Second,
+			BackoffCoefficient: 2.0,
+			MaximumInterval:    30 * time.Second,
+			MaximumAttempts:    5,
+		},
+	}
+
+	ctx = workflow.WithActivityOptions(ctx, activityOptions)
+
+	var result dto.CreateBankAccountResult
+
+	// Business operation.
+	err := workflow.ExecuteActivity(
+		ctx,
+		"CreateBankAccount",
+		request,
+	).Get(ctx, &result)
+
+	if err != nil {
+		failureCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout: time.Minute,
+				RetryPolicy: &temporal.RetryPolicy{
+					InitialInterval:    time.Second,
+					BackoffCoefficient: 2.0,
+					MaximumInterval:    10 * time.Second,
+					MaximumAttempts:    3,
+				},
+			},
+		)
+
+		if errFailed := workflow.ExecuteActivity(
+			failureCtx,
+			"MarkEventFailed",
+			request.EventID,
+		).Get(failureCtx, nil); errFailed != nil {
+			return nil, fmt.Errorf(
+				"create bank account failed: %v; mark event failed: %w",
+				err,
+				errFailed,
+			)
+		}
+
+		return nil, err
+	}
+
+	// Account was successfully created.
+	err = workflow.ExecuteActivity(
+		ctx,
+		"PublishBankAccountCreated",
+		result,
+		request.EventID,
+	).Get(ctx, nil)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"publish bank account created event: %w",
+			err,
+		)
+	}
+
+	return &result, nil
+}
