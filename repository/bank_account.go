@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm/clause"
 )
 
 func (r *Repository) CreateBankAccount(
@@ -41,6 +42,7 @@ func (r *Repository) GetBankAccountByID(
 	var account models.BankAccount
 
 	err := r.DB.WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
 		First(&account, "id = ?", id).Error
 	if err != nil {
 		return nil, err
@@ -62,4 +64,36 @@ func (r *Repository) ListBankAccounts(
 	}
 
 	return accounts, nil
+}
+
+func (r *Repository) UpdateBankBalance(
+	ctx context.Context,
+	bankAccountID uuid.UUID,
+	balance decimal.Decimal,
+) (*models.BankAccount, error){
+	updates := map[string]interface{}{
+		"balance":     balance,
+		"updated_at": time.Now(),
+	}
+
+	err := r.DB.
+		WithContext(ctx).
+		Model(&models.BankAccount{}).
+		Where("id = ?", bankAccountID).
+		Updates(updates).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	var bankAccount *models.BankAccount
+	if errT := r.DB.
+		WithContext(ctx).
+		Where("id = ?", bankAccountID).
+		Take(&bankAccount).
+		Error; errT != nil {
+		return nil, errT
+	}
+
+	return bankAccount, nil
 }

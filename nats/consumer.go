@@ -68,7 +68,9 @@ func (c *Client) handleBankingEvents(
 
 	switch msg.Subject() {
 	case "sampay.bank.account.create.requested":
-		return c.handleCreateBankAccount(msg)	
+		return c.handleCreateBankAccount(msg)
+	case "sampay.bank.transfer.requested":
+		return c.handleBankToBankTransfer(msg)		
 
 	default:
 		return fmt.Errorf(

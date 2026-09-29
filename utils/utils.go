@@ -3,9 +3,11 @@ package utils
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"math/big"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 func GenerateUUID() uuid.UUID {
@@ -32,4 +34,17 @@ func GenerateBankAccountNumber() string {
 	n.Add(n, min)
 
 	return n.String()
+}
+
+func CalculateFees(
+	amount decimal.Decimal,
+	) (decimal.Decimal, error) {
+	if amount.LessThanOrEqual(decimal.Zero) {
+		return decimal.Zero, errors.New("amount must be greater than 0")
+	}
+
+	feeRate := decimal.NewFromInt(1).Div(decimal.NewFromInt(100))
+	fee := amount.Mul(feeRate)
+
+	return fee, nil
 }

@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"sampay-bank/config"
 	"sampay-bank/repository"
 	"sampay-bank/services"
 
@@ -17,10 +18,11 @@ type EventPublisher interface {
 }
 
 type Registry struct {
-	DB       *gorm.DB
-	Repo     *repository.Repository
-	Services *services.Services
+	DB        *gorm.DB
+	Repo      *repository.Repository
+	Services  *services.Services
 	Publisher EventPublisher
+	Config    *config.InternalConfig
 }
 
 func NewRegistry(
@@ -28,11 +30,13 @@ func NewRegistry(
 	services *services.Services,
 	repo *repository.Repository,
 	publisher EventPublisher,
+	config *config.InternalConfig,
 ) *Registry {
 	return &Registry{
-		DB:       db,
-		Services: services,
-		Repo:     repo,
+		DB:        db,
+		Services:  services,
+		Repo:      repo,
 		Publisher: publisher,
+		Config:    config,
 	}
 }

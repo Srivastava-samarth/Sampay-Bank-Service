@@ -10,6 +10,7 @@ import (
 
 const (
 	BankAccountCreationTaskQueue = "BANK_ACCOUNT_CREATION_FLOW"
+	BankToBankTransferTaskQueue = "BANK_TO_BANK_TRASFER_FLOW"
 )
 
 type WorkerConfig struct {

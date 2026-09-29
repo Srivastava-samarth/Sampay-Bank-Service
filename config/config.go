@@ -11,6 +11,11 @@ type Config struct {
 	Database DatabaseConfig
 	Temporal TemporalConfig
 	Nats   NatsConfig
+	Internal InternalConfig
+}
+
+type InternalConfig struct {
+	SampayBankAccountID string
 }
 
 type TemporalConfig struct {
@@ -53,6 +58,9 @@ func Load() (*Config, error) {
 		},
 		Nats: NatsConfig{
 			URL: os.Getenv("SAMPAY_BANK_NATS_URL"),
+		},
+		Internal: InternalConfig{
+			SampayBankAccountID: os.Getenv("SAMPAY_INTERNAL_BANK_ACCOUNT_ID"),
 		},
 	}
 

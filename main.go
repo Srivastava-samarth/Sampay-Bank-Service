@@ -91,6 +91,7 @@ func main() {
 		service,
 		repo,
 		natsClient,
+		&cfg.Internal,
 	)
 
 	workers := temporal.StartWorkers(
