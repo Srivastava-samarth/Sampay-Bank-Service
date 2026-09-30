@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sampay-bank/constants"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -48,12 +50,11 @@ func (a *Registry) ExecuteBankToBankTransfer(
 	ctx context.Context,
 	transferID uuid.UUID,
 	request *dto.CreateBankToBankTransferEvent,
-) (*models.Transfer, *models.Event, error) {
-	var finalTransfer *models.Transfer
-	var finalEvent *models.Event
+) (*dto.CreateBankToBankResponse, error) {
+	var result *dto.CreateBankToBankResponse
 	fees, errF := utils.CalculateFees(request.Payload.Amount)
 	if errF != nil {
-		return nil, nil, errF
+		return nil, errF
 	}
 	totalAmount := request.Payload.Amount.Add(fees)
 	err := a.DB.WithContext(ctx).Transaction(
@@ -122,7 +123,7 @@ func (a *Registry) ExecuteBankToBankTransfer(
 						AccountType: string(constants.LedgerAccountBankAccount),
 						AccountID:   updatedSenderBankAccount.ID,
 						EntryType:   string(constants.LedgerEntryDebit),
-						Amount:      totalAmount,
+						Amount:      request.Payload.Amount,
 						Currency:    "INR",
 					},
 					{
@@ -182,19 +183,113 @@ func (a *Registry) ExecuteBankToBankTransfer(
 				transferID,
 				string(constants.TransferStatusCompleted),
 			)
-			if errUT != nil{
+			if errUT != nil {
 				return errUT
 			}
 
-			finalTransfer = updatedTransfer
-			finalEvent = event
+			responsePayload := &dto.BankToBankCompletedEvent{
+				EventID:        utils.GenerateUUID(),
+				TransferID:     updatedTransfer.ID,
+				RequestEventID: request.EventID,
+			}
 
+			payload, err := json.Marshal(responsePayload)
+			if err != nil {
+				return fmt.Errorf("marshal response payload: %w", err)
+			}
+
+			jsonPayload := datatypes.JSON(payload)
+
+			outboundEvent := &dto.CreateEventRequest{
+				EventID:   responsePayload.EventID,
+				EventType: "bank.sampay.trasfer.completed",
+				Direction: string(constants.EventDirectionOutbound),
+				Status:    string(constants.EventStatusPending),
+				Payload:   jsonPayload,
+			}
+
+			_, errCE := repo.CreateEvent(ctx, outboundEvent)
+			if errCE != nil {
+				return fmt.Errorf("create outbound event: %w", errCE)
+			}
+
+			result = &dto.CreateBankToBankResponse{
+				EventID:         event.EventID,
+				OutboundEventID: outboundEvent.EventID,
+				TransferID:      updatedTransfer.ID,
+			}
 			return nil
 		},
 	)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	return finalTransfer, finalEvent, nil
+	return result, nil
+}
+
+func (r *Registry) PublishBankTransferCompleted(
+	ctx context.Context,
+	eventID uuid.UUID,
+) error {
+
+	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	if errE != nil {
+		return errE
+	}
+
+	if event == nil {
+		return fmt.Errorf("outbound event not found: %s", eventID)
+	}
+
+	if err := r.Publisher.Publish(
+		ctx,
+		event.EventType,
+		event.Payload,
+	); err != nil {
+		return fmt.Errorf("publish bank transfer event: %w", err)
+	}
+
+	if _, err := r.Services.UpdateEventStatus(
+		ctx,
+		event.EventID,
+		string(constants.EventStatusProcessed),
+	); err != nil {
+		return fmt.Errorf("mark outbound event completed: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Registry) PublishBankTransferFailed(
+	ctx context.Context,
+	eventID uuid.UUID,
+) error {
+
+	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	if errE != nil {
+		return errE
+	}
+
+	if event == nil {
+		return fmt.Errorf("event not found: %s", eventID)
+	}
+
+	if err := r.Publisher.Publish(
+		ctx,
+		event.EventType,
+		event.Payload,
+	); err != nil {
+		return fmt.Errorf("publish bank transfer failed event: %w", err)
+	}
+
+	if _, err := r.Services.UpdateEventStatus(
+		ctx,
+		event.EventID,
+		string(constants.EventStatusFailed),
+	); err != nil {
+		return fmt.Errorf("mark event completed: %w", err)
+	}
+
+	return nil
 }

@@ -34,6 +34,19 @@ func StartWorkers(
 				w.RegisterActivity(activityRegistry.PublishBankAccountCreated)
 			},
 		},
+		{
+			TaskQueue: BankToBankTransferTaskQueue,
+			Register: func(w worker.Worker) {
+				w.RegisterWorkflow(workflows.BankToBankTransfer)
+
+				w.RegisterActivity(activityRegistry.CreateTransfer)
+				w.RegisterActivity(activityRegistry.ExecuteBankToBankTransfer)
+				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
+				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
+				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)
+				w.RegisterActivity(activityRegistry.MarkEventFailed)
+			},
+		},
 	}
 
 	workers := make([]worker.Worker, 0, len(configs))

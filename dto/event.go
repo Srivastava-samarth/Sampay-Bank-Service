@@ -36,6 +36,12 @@ type CreateBankToBankTransferRequest struct {
 
 type CreateBankToBankTransferEvent struct {
 	EventID   uuid.UUID                        `json:"event_id" binding:"required"`
-	EventType string                           `json: "event_type" binding:"required"`
+	EventType string                           `json:"event_type" binding:"required"`
 	Payload   *CreateBankToBankTransferRequest `josn:"payload" binding:"required"`
+}
+
+type BankToBankCompletedEvent struct {
+	EventID        uuid.UUID `json:"event_id"`
+	RequestEventID uuid.UUID `json:"request_event_id"`
+	TransferID     uuid.UUID `json:"transfer_id"`
 }

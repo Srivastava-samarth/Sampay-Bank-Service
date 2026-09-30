@@ -161,3 +161,36 @@ func (r *Registry) PublishBankAccountCreated(
 
 	return nil
 }
+
+func (r *Registry) PublishBankAccountFailed(
+	ctx context.Context,
+	eventID uuid.UUID,
+) error {
+
+	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	if errE != nil {
+		return errE
+	}
+
+	if event == nil {
+		return fmt.Errorf("event not found: %s", eventID)
+	}
+
+	if err := r.Publisher.Publish(
+		ctx,
+		event.EventType,
+		event.Payload,
+	); err != nil {
+		return fmt.Errorf("publish bank account event: %w", err)
+	}
+
+	if _, err := r.Services.UpdateEventStatus(
+		ctx,
+		event.EventID,
+		string(constants.EventStatusProcessed),
+	); err != nil {
+		return fmt.Errorf("mark event completed: %w", err)
+	}
+
+	return nil
+}

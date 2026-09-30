@@ -14,3 +14,10 @@ type CreateTrasferRequest struct {
 	Currency          string          `json:"currency" binding:"required"`
 	TransferType      string          `json:"transfer_type" binding:"required"`
 }
+
+type CreateBankToBankResponse struct {
+	EventID         uuid.UUID `json:"event_id"`
+	TransferID      uuid.UUID `json:"transfer_id"`
+	OutboundEventID uuid.UUID `json:"outbound_event_id"`
+	Status          string    `json:"status"`
+}

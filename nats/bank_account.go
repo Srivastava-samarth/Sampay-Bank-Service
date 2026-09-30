@@ -179,8 +179,9 @@ func (c *Client) handleBankToBankTransfer(
 		_, errW := c.temporalClient.ExecuteWorkflow(
 			context.Background(),
 			workflowOptions,
-			workflows.CreateBankAccountFlow,
+			workflows.BankToBankTransfer,
 			request,
+			event,
 		)
 
 		if errW != nil {

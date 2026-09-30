@@ -60,6 +60,19 @@ func CreateBankAccountFlow(
 			)
 		}
 
+		errPublishEvent := workflow.ExecuteActivity(
+			failureCtx,
+			"PublishBankAccountFailed",
+			result.EventID,
+		).Get(failureCtx, nil)
+
+		if errPublishEvent != nil {
+			return nil, fmt.Errorf(
+				"publish bank account failed event: %w",
+				err,
+			)
+		}
+
 		return nil, err
 	}
 
