@@ -38,6 +38,32 @@ func BankToBankTransfer(
 	).Get(ctx, &transfer)
 
 	if err != nil {
+		failureCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout: time.Minute,
+				RetryPolicy: &temporal.RetryPolicy{
+					InitialInterval:    time.Second,
+					BackoffCoefficient: 2.0,
+					MaximumInterval:    10 * time.Second,
+					MaximumAttempts:    3,
+				},
+			},
+		)
+
+		errPublish := workflow.ExecuteActivity(
+			failureCtx,
+			"PublishBankTransferFailed",
+			event.ID,
+		).Get(failureCtx, nil)
+
+		if errPublish != nil {
+			return nil, fmt.Errorf(
+				"transfer failed but failed to notify SamPay: %w",
+				errPublish,
+			)
+		}
+
 		return nil, err
 	}
 
