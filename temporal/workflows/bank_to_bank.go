@@ -7,6 +7,7 @@ import (
 	"sampay-bank/dto"
 	"time"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -51,10 +52,16 @@ func BankToBankTransfer(
 			},
 		)
 
+		outgoingEventFailedPayload := &dto.BankToBankTransferEventFailedResponsePayload{
+			RequestedEventID: event.EventID,
+			TransferID:       uuid.Nil,
+			FailureReason:    err.Error(),
+		}
+
 		errPublish := workflow.ExecuteActivity(
 			failureCtx,
 			"PublishBankTransferFailed",
-			event.ID,
+			outgoingEventFailedPayload,
 		).Get(failureCtx, nil)
 
 		if errPublish != nil {
@@ -67,7 +74,7 @@ func BankToBankTransfer(
 		return nil, err
 	}
 
-	var result dto.CreateBankToBankResponse
+	var result dto.CreateBankToBankTransferResult
 
 	err = workflow.ExecuteActivity(
 		ctx,
@@ -105,10 +112,16 @@ func BankToBankTransfer(
 			)
 		}
 
+		outgoingEventFailedPayload := &dto.BankToBankTransferEventFailedResponsePayload{
+			RequestedEventID: event.EventID,
+			TransferID:       transfer.ID,
+			FailureReason:    err.Error(),
+		}
+
 		errPublish := workflow.ExecuteActivity(
 			failureCtx,
 			"PublishBankTransferFailed",
-			event.ID,
+			outgoingEventFailedPayload,
 		).Get(failureCtx, nil)
 
 		if errPublish != nil {
@@ -121,12 +134,19 @@ func BankToBankTransfer(
 		return nil, err
 	}
 
+	outgoingEventPayload := &dto.BankToBankTransferEventResponsePayload{
+		EventID:          result.EventID,
+		RequestedEventID: event.EventID,
+		TransferID:       result.Transfer.ID,
+		Payload:          result.OutboundEvent.Payload,
+	}
+
 	// Money movement succeeded.
 	// Only publishing remains.
 	err = workflow.ExecuteActivity(
 		ctx,
 		"PublishBankTransferCompleted",
-		result.OutboundEventID,
+		outgoingEventPayload,
 	).Get(ctx, nil)
 
 	if err != nil {
@@ -136,5 +156,12 @@ func BankToBankTransfer(
 		)
 	}
 
-	return &result, nil
+	response := &dto.CreateBankToBankResponse{
+		EventID:         request.EventID,
+		OutboundEventID: result.OutboundEvent.ID,
+		TransferID:      result.Transfer.ID,
+		Status:          string(constants.TransferStatusCompleted),
+	}
+
+	return response, nil
 }
