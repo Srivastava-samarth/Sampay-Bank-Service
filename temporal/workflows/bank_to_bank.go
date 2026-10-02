@@ -7,6 +7,7 @@ import (
 	"sampay-bank/dto"
 	"time"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -15,7 +16,7 @@ func BankToBankTransfer(
 	ctx workflow.Context,
 	request *dto.CreateBankToBankTransferEvent,
 	event *models.Event,
-) (*dto.CreateBankToBankResponse, error) {
+) (*dto.CreateTransferWorkflowResponse, error) {
 
 	activityOptions := workflow.ActivityOptions{
 		StartToCloseTimeout: time.Minute,
@@ -51,10 +52,30 @@ func BankToBankTransfer(
 			},
 		)
 
+		errUE := workflow.ExecuteActivity(
+			failureCtx,
+			"MarkEventFailed",
+			event.EventID,
+			constants.EventStatusFailed,
+		).Get(failureCtx, nil)
+		if errUE != nil {
+			return nil, fmt.Errorf(
+				"transfer failed but failed to mark event as failed: %w",
+				errUE,
+			)
+		}
+
+		outgoingEventFailedPayload := &dto.TransferWorkflowEventFailedResponsePayload{
+			RequestedEventID: event.EventID,
+			TransferID:       uuid.Nil,
+			FailureReason:    err.Error(),
+		}
+
 		errPublish := workflow.ExecuteActivity(
 			failureCtx,
 			"PublishBankTransferFailed",
-			event.ID,
+			outgoingEventFailedPayload,
+			constants.EventTypeBankTransferFailed,
 		).Get(failureCtx, nil)
 
 		if errPublish != nil {
@@ -67,7 +88,7 @@ func BankToBankTransfer(
 		return nil, err
 	}
 
-	var result dto.CreateBankToBankResponse
+	var result dto.CreateWorkflowTransferResult
 
 	err = workflow.ExecuteActivity(
 		ctx,
@@ -105,10 +126,30 @@ func BankToBankTransfer(
 			)
 		}
 
+		errUE := workflow.ExecuteActivity(
+			failureCtx,
+			"MarkEventFailed",
+			event.EventID,
+			constants.EventStatusFailed,
+		).Get(failureCtx, nil)
+		if errUE != nil {
+			return nil, fmt.Errorf(
+				"transfer failed but failed to mark event as failed: %w",
+				errUE,
+			)
+		}
+
+		outgoingEventFailedPayload := &dto.TransferWorkflowEventFailedResponsePayload{
+			RequestedEventID: event.EventID,
+			TransferID:       transfer.ID,
+			FailureReason:    err.Error(),
+		}
+
 		errPublish := workflow.ExecuteActivity(
 			failureCtx,
 			"PublishBankTransferFailed",
-			event.ID,
+			outgoingEventFailedPayload,
+			constants.EventTypeBankTransferFailed,
 		).Get(failureCtx, nil)
 
 		if errPublish != nil {
@@ -121,12 +162,20 @@ func BankToBankTransfer(
 		return nil, err
 	}
 
+	outgoingEventPayload := &dto.TransferWorkflowEventResponsePayload{
+		EventID:          result.EventID,
+		RequestedEventID: event.EventID,
+		TransferID:       result.Transfer.ID,
+		Payload:          result.OutboundEvent.Payload,
+	}
+
 	// Money movement succeeded.
 	// Only publishing remains.
 	err = workflow.ExecuteActivity(
 		ctx,
 		"PublishBankTransferCompleted",
-		result.OutboundEventID,
+		outgoingEventPayload,
+		constants.EventTypeBankTransferCompleted,
 	).Get(ctx, nil)
 
 	if err != nil {
@@ -136,5 +185,12 @@ func BankToBankTransfer(
 		)
 	}
 
-	return &result, nil
+	response := &dto.CreateTransferWorkflowResponse{
+		EventID:         request.EventID,
+		OutboundEventID: result.OutboundEvent.ID,
+		TransferID:      result.Transfer.ID,
+		Status:          string(constants.TransferStatusCompleted),
+	}
+
+	return response, nil
 }

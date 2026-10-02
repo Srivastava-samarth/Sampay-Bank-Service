@@ -7,7 +7,6 @@ import (
 
 	"sampay-bank/constants"
 	"sampay-bank/dto"
-	"sampay-bank/utils"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
@@ -26,7 +25,7 @@ func (r *Registry) CreateBankAccount(
 			repo := r.Repo.WithTx(tx)
 
 			// Mark event as processing.
-			_, err := repo.UpdateEventStatus(
+			event, err := repo.UpdateEventStatus(
 				ctx,
 				request.EventID,
 				string(constants.EventStatusProcessing),
@@ -55,9 +54,9 @@ func (r *Registry) CreateBankAccount(
 			}
 
 			// Mark event as processed.
-			_, err = repo.UpdateEventStatus(
+			updatedEvent, err := repo.UpdateEventStatus(
 				ctx,
-				request.EventID,
+				event.EventID,
 				string(constants.EventStatusProcessed),
 			)
 			if err != nil {
@@ -67,36 +66,30 @@ func (r *Registry) CreateBankAccount(
 				)
 			}
 
-			responsePayload := &dto.BankAccountCreatedEvent{
-				EventID:        utils.GenerateUUID(),
-				AccountID:      bankAccount.ID,
-				RequestEventID: request.EventID,
-			}
-
-			payload, err := json.Marshal(responsePayload)
+			payload, err := json.Marshal(bankAccount)
 			if err != nil {
 				return fmt.Errorf("marshal response payload: %w", err)
 			}
 
 			jsonPayload := datatypes.JSON(payload)
 
-			outboundEvent := &dto.CreateEventRequest{
-				EventID:   responsePayload.EventID,
+			outboundEventPayload := &dto.CreateEventRequest{
+				EventID:   updatedEvent.ID,
 				EventType: "bank.sampay.account.created",
 				Direction: string(constants.EventDirectionOutbound),
 				Status:    string(constants.EventStatusPending),
 				Payload:   jsonPayload,
 			}
 
-			_, errCE := repo.CreateEvent(ctx, outboundEvent)
+			outboundEvent, errCE := repo.CreateEvent(ctx, outboundEventPayload)
 			if errCE != nil {
 				return fmt.Errorf("create outbound event: %w", errCE)
 			}
 
 			result = dto.CreateBankAccountResult{
 				BankAccountID: bankAccount.ID,
+				OutboundEvent: outboundEvent,
 				EventID:       request.EventID,
-				OutboundEventID: outboundEvent.EventID,
 			}
 
 			return nil
@@ -131,22 +124,29 @@ func (r *Registry) MarkEventFailed(
 
 func (r *Registry) PublishBankAccountCreated(
 	ctx context.Context,
-	eventID uuid.UUID,
+	outgoingPayload *dto.BankAccountEventResponsePayload,
 ) error {
 
-	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	event, errE := r.Repo.GetEventByEventID(ctx, outgoingPayload.EventID)
 	if errE != nil {
 		return errE
 	}
 
 	if event == nil {
-		return fmt.Errorf("outbound event not found: %s", eventID)
+		return fmt.Errorf("outbound event not found: %s", outgoingPayload.EventID)
 	}
+
+	payload, err := json.Marshal(outgoingPayload)
+	if err != nil {
+		return fmt.Errorf("marshal response payload: %w", err)
+	}
+
+	jsonPayload := datatypes.JSON(payload)
 
 	if err := r.Publisher.Publish(
 		ctx,
-		event.EventType,
-		event.Payload,
+		constants.EventTypeBankAccountCreated,
+		jsonPayload,
 	); err != nil {
 		return fmt.Errorf("publish bank account event: %w", err)
 	}
@@ -164,22 +164,29 @@ func (r *Registry) PublishBankAccountCreated(
 
 func (r *Registry) PublishBankAccountFailed(
 	ctx context.Context,
-	eventID uuid.UUID,
+	outgoingFailed *dto.BankAccountEventFailedResponsePayload,
 ) error {
 
-	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	event, errE := r.Repo.GetEventByEventID(ctx, outgoingFailed.RequestedEventID)
 	if errE != nil {
 		return errE
 	}
 
 	if event == nil {
-		return fmt.Errorf("event not found: %s", eventID)
+		return fmt.Errorf("event not found: %s", outgoingFailed.RequestedEventID)
 	}
+
+	payload, err := json.Marshal(outgoingFailed)
+	if err != nil {
+		return fmt.Errorf("marshal response payload: %w", err)
+	}
+
+	jsonPayload := datatypes.JSON(payload)
 
 	if err := r.Publisher.Publish(
 		ctx,
-		event.EventType,
-		event.Payload,
+		constants.EventTypeBankAccountCreateFailed,
+		jsonPayload,
 	); err != nil {
 		return fmt.Errorf("publish bank account event: %w", err)
 	}

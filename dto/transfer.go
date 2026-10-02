@@ -15,7 +15,7 @@ type CreateTrasferRequest struct {
 	TransferType      string          `json:"transfer_type" binding:"required"`
 }
 
-type CreateBankToBankResponse struct {
+type CreateTransferWorkflowResponse struct {
 	EventID         uuid.UUID `json:"event_id"`
 	TransferID      uuid.UUID `json:"transfer_id"`
 	OutboundEventID uuid.UUID `json:"outbound_event_id"`

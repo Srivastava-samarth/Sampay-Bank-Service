@@ -2,7 +2,6 @@ package dto
 
 import (
 	"github.com/google/uuid"
-	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
 )
 
@@ -25,23 +24,59 @@ type BankAccountCreatedEvent struct {
 	RequestEventID uuid.UUID `json:"request_event_id"`
 	AccountID      uuid.UUID `json:"account_id"`
 }
-
-type CreateBankToBankTransferRequest struct {
-	ReferenecID       uuid.UUID       `json:"reference_id" binding:"required"`
-	SenderAccountID   uuid.UUID       `json:"sender_account_id" binding:"required"`
-	ReceiverAccountID uuid.UUID       `json:"receiver_account_id" binding:"required"`
-	Amount            decimal.Decimal `json:"amount" binding:"required"`
-	Currency          string          `json:"currency" binding:"required"`
-}
-
 type CreateBankToBankTransferEvent struct {
 	EventID   uuid.UUID                        `json:"event_id" binding:"required"`
 	EventType string                           `json:"event_type" binding:"required"`
 	Payload   *CreateBankToBankTransferRequest `josn:"payload" binding:"required"`
 }
 
-type BankToBankCompletedEvent struct {
+type TransferCompletedEvent struct {
 	EventID        uuid.UUID `json:"event_id"`
 	RequestEventID uuid.UUID `json:"request_event_id"`
 	TransferID     uuid.UUID `json:"transfer_id"`
+}
+
+type CreateWalletToBankCreditEvent struct {
+	EventID   uuid.UUID                  `json:"event_id" binding:"required"`
+	EventType string                     `json:"event_type" binding:"required"`
+	Payload   *CreateWalletToBankRequest `josn:"payload" binding:"required"`
+}
+
+type TransferEventResponsePayload struct {
+	EventID          uuid.UUID      `json:"event_id" binding:"required"`
+	RequestedEventID uuid.UUID      `json:"requested_event_id"`
+	TransferID       uuid.UUID      `json:"transfer_id"`
+	EventType        string         `json:"event_type" binding:"required"`
+	Payload          datatypes.JSON `json:"payload"`
+}
+
+type BankAccountEventResponsePayload struct {
+	EventID          uuid.UUID      `json:"event_id" binding:"required"`
+	RequestedEventID uuid.UUID      `json:"requested_event_id"`
+	BankAccountID    uuid.UUID      `json:"bank_account_id"`
+	Payload          datatypes.JSON `json:"payload"`
+}
+
+type BankAccountEventFailedResponsePayload struct {
+	RequestedEventID uuid.UUID `json:"requested_event_id"`
+	FailureReason    string    `json:"failure_reason" binding:"required"`
+}
+
+type TransferWorkflowEventResponsePayload struct {
+	EventID          uuid.UUID      `json:"event_id" binding:"required"`
+	RequestedEventID uuid.UUID      `json:"requested_event_id"`
+	TransferID       uuid.UUID      `json:"transfer_id"`
+	Payload          datatypes.JSON `json:"payload"`
+}
+
+type TransferWorkflowEventFailedResponsePayload struct {
+	RequestedEventID uuid.UUID `json:"requested_event_id"`
+	TransferID       uuid.UUID `json:"transfer_id"`
+	FailureReason    string    `json:"failure_reason" binding:"required"`
+}
+
+type CreateBankToWalletDebitEvent struct {
+	EventID   uuid.UUID                  `json:"event_id" binding:"required"`
+	EventType string                     `json:"event_type" binding:"required"`
+	Payload   *CreateBankToWalletRequest `josn:"payload" binding:"required"`
 }

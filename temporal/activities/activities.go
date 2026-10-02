@@ -3,6 +3,7 @@ package activities
 import (
 	"context"
 	"sampay-bank/config"
+	"sampay-bank/constants"
 	"sampay-bank/repository"
 	"sampay-bank/services"
 
@@ -12,7 +13,7 @@ import (
 type EventPublisher interface {
 	Publish(
 		ctx context.Context,
-		subject string,
+		subject constants.EventType,
 		data []byte,
 	) error
 }

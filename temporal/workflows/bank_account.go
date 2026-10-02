@@ -60,10 +60,15 @@ func CreateBankAccountFlow(
 			)
 		}
 
+		failedEventPayload := &dto.BankAccountEventFailedResponsePayload{
+			RequestedEventID: request.EventID,
+			FailureReason:    err.Error(),
+		}
+
 		errPublishEvent := workflow.ExecuteActivity(
 			failureCtx,
 			"PublishBankAccountFailed",
-			result.EventID,
+			failedEventPayload,
 		).Get(failureCtx, nil)
 
 		if errPublishEvent != nil {
@@ -76,11 +81,19 @@ func CreateBankAccountFlow(
 		return nil, err
 	}
 
+	// create event outgoing payload
+	outgoingPayload := &dto.BankAccountEventResponsePayload{
+		EventID:          result.OutboundEvent.EventID,
+		RequestedEventID: request.EventID,
+		BankAccountID:    result.BankAccountID,
+		Payload:          result.OutboundEvent.Payload,
+	}
+
 	// Account was successfully created.
 	err = workflow.ExecuteActivity(
 		ctx,
 		"PublishBankAccountCreated",
-		result.OutboundEventID,
+		outgoingPayload,
 	).Get(ctx, nil)
 
 	if err != nil {

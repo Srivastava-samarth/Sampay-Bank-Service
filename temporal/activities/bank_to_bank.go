@@ -50,8 +50,8 @@ func (a *Registry) ExecuteBankToBankTransfer(
 	ctx context.Context,
 	transferID uuid.UUID,
 	request *dto.CreateBankToBankTransferEvent,
-) (*dto.CreateBankToBankResponse, error) {
-	var result *dto.CreateBankToBankResponse
+) (*dto.CreateWorkflowTransferResult, error) {
+	var result *dto.CreateWorkflowTransferResult
 	fees, errF := utils.CalculateFees(request.Payload.Amount)
 	if errF != nil {
 		return nil, errF
@@ -187,36 +187,43 @@ func (a *Registry) ExecuteBankToBankTransfer(
 				return errUT
 			}
 
-			responsePayload := &dto.BankToBankCompletedEvent{
-				EventID:        utils.GenerateUUID(),
-				TransferID:     updatedTransfer.ID,
-				RequestEventID: request.EventID,
+			// Mark event as processed.
+			updatedEvent, err := repo.UpdateEventStatus(
+				ctx,
+				event.EventID,
+				string(constants.EventStatusProcessed),
+			)
+			if err != nil {
+				return fmt.Errorf(
+					"mark event processed: %w",
+					err,
+				)
 			}
 
-			payload, err := json.Marshal(responsePayload)
+			payload, err := json.Marshal(updatedTransfer)
 			if err != nil {
 				return fmt.Errorf("marshal response payload: %w", err)
 			}
 
 			jsonPayload := datatypes.JSON(payload)
 
-			outboundEvent := &dto.CreateEventRequest{
-				EventID:   responsePayload.EventID,
-				EventType: "bank.sampay.trasfer.completed",
+			outboundEventPayload := &dto.CreateEventRequest{
+				EventID:   updatedEvent.ID,
+				EventType: string(constants.EventTypeBankTransferCompleted),
 				Direction: string(constants.EventDirectionOutbound),
 				Status:    string(constants.EventStatusPending),
 				Payload:   jsonPayload,
 			}
 
-			_, errCE := repo.CreateEvent(ctx, outboundEvent)
+			outboundEvent, errCE := repo.CreateEvent(ctx, outboundEventPayload)
 			if errCE != nil {
 				return fmt.Errorf("create outbound event: %w", errCE)
 			}
 
-			result = &dto.CreateBankToBankResponse{
-				EventID:         event.EventID,
-				OutboundEventID: outboundEvent.EventID,
-				TransferID:      updatedTransfer.ID,
+			result = &dto.CreateWorkflowTransferResult{
+				Transfer:      updatedTransfer,
+				OutboundEvent: outboundEvent,
+				EventID:       updatedEvent.ID,
 			}
 			return nil
 		},
@@ -230,21 +237,22 @@ func (a *Registry) ExecuteBankToBankTransfer(
 
 func (r *Registry) PublishBankTransferCompleted(
 	ctx context.Context,
-	eventID uuid.UUID,
+	outgoingEventPayload *dto.TransferWorkflowEventResponsePayload,
+	subject constants.EventType,
 ) error {
 
-	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	event, errE := r.Repo.GetEventByEventID(ctx, outgoingEventPayload.EventID)
 	if errE != nil {
 		return errE
 	}
 
 	if event == nil {
-		return fmt.Errorf("outbound event not found: %s", eventID)
+		return fmt.Errorf("outbound event not found: %s", outgoingEventPayload.EventID)
 	}
 
 	if err := r.Publisher.Publish(
 		ctx,
-		event.EventType,
+		subject,
 		event.Payload,
 	); err != nil {
 		return fmt.Errorf("publish bank transfer event: %w", err)
@@ -263,21 +271,22 @@ func (r *Registry) PublishBankTransferCompleted(
 
 func (r *Registry) PublishBankTransferFailed(
 	ctx context.Context,
-	eventID uuid.UUID,
+	outgoingFailedEventPayload *dto.TransferWorkflowEventFailedResponsePayload,
+	subject constants.EventType,
 ) error {
 
-	event, errE := r.Repo.GetEventByEventID(ctx, eventID)
+	event, errE := r.Repo.GetEventByEventID(ctx, outgoingFailedEventPayload.RequestedEventID)
 	if errE != nil {
 		return errE
 	}
 
 	if event == nil {
-		return fmt.Errorf("event not found: %s", eventID)
+		return fmt.Errorf("event not found: %s", outgoingFailedEventPayload.RequestedEventID)
 	}
 
 	if err := r.Publisher.Publish(
 		ctx,
-		event.EventType,
+		subject,
 		event.Payload,
 	); err != nil {
 		return fmt.Errorf("publish bank transfer failed event: %w", err)
