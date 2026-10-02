@@ -13,6 +13,7 @@ const (
 	BankToBankTransferTaskQueue = "BANK_TO_BANK_TRASFER_FLOW"
 	WalletToBankTransferTaskQueue = "WALLET_TO_BANK_TRANSFER_FLOW"
 	BankToWalletTransferTaskQueue = "BANK_TO_WALLET_TRANSFER_FLOW"
+	BankToVaultTransferTaskQueue = "BANK_TO_VAULT_TRANSFER_FLOW"
 )
 
 type WorkerConfig struct {
@@ -56,6 +57,30 @@ func StartWorkers(
 
 				w.RegisterActivity(activityRegistry.CreateWalletToBankTransfer)
 				w.RegisterActivity(activityRegistry.ExecuteWalletToBankTransfer)
+				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
+				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
+				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)
+				w.RegisterActivity(activityRegistry.MarkEventFailed)
+			},
+		},
+		{
+			TaskQueue: BankToWalletTransferTaskQueue,
+			Register: func(w worker.Worker) {
+				w.RegisterWorkflow(workflows.BankToWalletTransfer)
+				w.RegisterActivity(activityRegistry.CreateBankToWalletTransfer)
+				w.RegisterActivity(activityRegistry.ExecuteBankToWalletTransfer)
+				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
+				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
+				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)
+				w.RegisterActivity(activityRegistry.MarkEventFailed)
+			},
+		},
+		{
+			TaskQueue: BankToVaultTransferTaskQueue,
+			Register: func(w worker.Worker) {
+				w.RegisterWorkflow(workflows.BankToVaultTransfer)
+				w.RegisterActivity(activityRegistry.CreateBankToVaultTransfer)
+				w.RegisterActivity(activityRegistry.ExecuteBankToVaultTransfer)
 				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
 				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
 				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)
