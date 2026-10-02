@@ -18,7 +18,7 @@ type CreateBankAccountResult struct {
 	EventID       uuid.UUID
 }
 
-type CreateBankToBankTransferResult struct {
+type CreateWorkflowTransferResult struct {
 	Transfer      *models.Transfer
 	OutboundEvent *models.Event
 	EventID       uuid.UUID
@@ -33,6 +33,14 @@ type CreateBankToBankTransferRequest struct {
 }
 
 type CreateWalletToBankRequest struct {
+	ReferenecID   uuid.UUID       `json:"reference_id" binding:"required"`
+	WalletID      uuid.UUID       `json:"wallet_id" binding:"required"`
+	BankAccountID uuid.UUID       `json:"bank_account_id" binding:"required"`
+	Amount        decimal.Decimal `json:"amount" binding:"required"`
+	Currency      string          `json:"currency" binding:"required"`
+}
+
+type CreateBankToWalletRequest struct {
 	ReferenecID   uuid.UUID       `json:"reference_id" binding:"required"`
 	WalletID      uuid.UUID       `json:"wallet_id" binding:"required"`
 	BankAccountID uuid.UUID       `json:"bank_account_id" binding:"required"`

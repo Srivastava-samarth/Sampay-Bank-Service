@@ -11,6 +11,8 @@ import (
 const (
 	BankAccountCreationTaskQueue = "BANK_ACCOUNT_CREATION_FLOW"
 	BankToBankTransferTaskQueue = "BANK_TO_BANK_TRASFER_FLOW"
+	WalletToBankTransferTaskQueue = "WALLET_TO_BANK_TRANSFER_FLOW"
+	BankToWalletTransferTaskQueue = "BANK_TO_WALLET_TRANSFER_FLOW"
 )
 
 type WorkerConfig struct {
@@ -41,6 +43,19 @@ func StartWorkers(
 
 				w.RegisterActivity(activityRegistry.CreateTransfer)
 				w.RegisterActivity(activityRegistry.ExecuteBankToBankTransfer)
+				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
+				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
+				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)
+				w.RegisterActivity(activityRegistry.MarkEventFailed)
+			},
+		},
+		{
+			TaskQueue: WalletToBankTransferTaskQueue,
+			Register: func(w worker.Worker) {
+				w.RegisterWorkflow(workflows.WalletToBankTransfer)
+
+				w.RegisterActivity(activityRegistry.CreateWalletToBankTransfer)
+				w.RegisterActivity(activityRegistry.ExecuteWalletToBankTransfer)
 				w.RegisterActivity(activityRegistry.UpdateTransferStatus)
 				w.RegisterActivity(activityRegistry.PublishBankTransferCompleted)
 				w.RegisterActivity(activityRegistry.PublishBankTransferFailed)

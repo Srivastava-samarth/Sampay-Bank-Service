@@ -194,7 +194,7 @@ func (c *Client) handleBankToBankTransfer(
 func (c *Client) handleBankCredit(
 	msg jetstream.Msg,
 ) error {
-	var request *dto.CreateBankCreditEvent
+	var request *dto.CreateWalletToBankCreditEvent
 	if err := json.Unmarshal(msg.Data(), &request); err != nil {
 		return fmt.Errorf("unmarshal bank credit request: %w", err)
 	}
@@ -254,14 +254,14 @@ func (c *Client) handleBankCredit(
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
-		ID:        "bank-to-bank-transfer-" + event.EventID.String(),
-		TaskQueue: temporal.BankToBankTransferTaskQueue,
+		ID:        "wallet-to-bank-transfer-" + event.EventID.String(),
+		TaskQueue: temporal.BankToWalletTransferTaskQueue,
 	}
 
 	_, errW := c.temporalClient.ExecuteWorkflow(
 		context.Background(),
 		workflowOptions,
-		workflows.BankToBankTransfer,
+		workflows.WalletToBankTransfer,
 		request,
 		event,
 	)
@@ -272,4 +272,86 @@ func (c *Client) handleBankCredit(
 
 	return nil
 
+}
+
+func (c *Client) handleBankDebit(
+	msg jetstream.Msg,
+) error{
+	var request *dto.CreateBankToWalletDebitEvent
+	if err := json.Unmarshal(msg.Data(), &request); err != nil {
+		return fmt.Errorf("unmarshal bank debit request: %w", err)
+	}
+
+	// validate request
+	if request.EventID == uuid.Nil {
+		return errors.New("event_id is required")
+	}
+
+	if request.EventType == "" {
+		return errors.New("event_type is required")
+	}
+
+	if request.Payload == nil {
+		return errors.New("payload can't be empty")
+	}
+
+	// idempotency check
+	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
+	if errEE != nil {
+		return errEE
+	}
+
+	if existingEvent != nil {
+		switch existingEvent.Status {
+		case string(constants.EventStatusPending):
+			return nil
+
+		case string(constants.EventStatusProcessing):
+			return nil
+
+		case string(constants.EventStatusProcessed):
+			return nil
+
+		case string(constants.EventStatusFailed):
+			return nil
+
+		default:
+			return fmt.Errorf(
+				"unknown event status: %s",
+				existingEvent.Status,
+			)
+		}
+	}
+
+	eventPayload := &dto.CreateEventRequest{
+		EventID:   request.EventID,
+		EventType: request.EventType,
+		Status:    string(constants.EventStatusPending),
+		Direction: string(constants.EventDirectionInbound),
+		Payload:   datatypes.JSON(msg.Data()),
+	}
+
+	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
+	if errE != nil {
+		return errE
+	}
+
+	workflowOptions := client.StartWorkflowOptions{
+		ID:        "bank-to-wallet-transfer-" + event.EventID.String(),
+		TaskQueue: temporal.BankToWalletTransferTaskQueue,
+	}
+
+	_, errW := c.temporalClient.ExecuteWorkflow(
+		context.Background(),
+		workflowOptions,
+		workflows.BankToWalletTransfer,
+		request,
+		event,
+	)
+
+	if errW != nil {
+		return errW
+	}
+
+	return nil
 }

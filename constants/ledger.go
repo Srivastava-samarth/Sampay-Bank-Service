@@ -20,5 +20,5 @@ type LedgerAccountType string
 const (
 	LedgerAccountBankAccount LedgerAccountType = "bank_account"
 	LedgerAccountVault       LedgerAccountType = "vault"
-	LedgerAcoountWallet      LedgerAccountType = "wallet"
+	LedgerAccountWallet      LedgerAccountType = "wallet"
 )

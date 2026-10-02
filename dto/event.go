@@ -36,7 +36,7 @@ type TransferCompletedEvent struct {
 	TransferID     uuid.UUID `json:"transfer_id"`
 }
 
-type CreateBankCreditEvent struct {
+type CreateWalletToBankCreditEvent struct {
 	EventID   uuid.UUID                  `json:"event_id" binding:"required"`
 	EventType string                     `json:"event_type" binding:"required"`
 	Payload   *CreateWalletToBankRequest `josn:"payload" binding:"required"`
@@ -58,19 +58,25 @@ type BankAccountEventResponsePayload struct {
 }
 
 type BankAccountEventFailedResponsePayload struct {
-	RequestedEventID uuid.UUID      `json:"requested_event_id"`
-	FailureReason    string         `json:"failure_reason" binding:"required"`
+	RequestedEventID uuid.UUID `json:"requested_event_id"`
+	FailureReason    string    `json:"failure_reason" binding:"required"`
 }
 
-type BankToBankTransferEventResponsePayload struct {
+type TransferWorkflowEventResponsePayload struct {
 	EventID          uuid.UUID      `json:"event_id" binding:"required"`
 	RequestedEventID uuid.UUID      `json:"requested_event_id"`
 	TransferID       uuid.UUID      `json:"transfer_id"`
 	Payload          datatypes.JSON `json:"payload"`
 }
 
-type BankToBankTransferEventFailedResponsePayload struct {
-	RequestedEventID uuid.UUID      `json:"requested_event_id"`
-	TransferID       uuid.UUID      `json:"transfer_id"`
-	FailureReason    string         `json:"failure_reason" binding:"required"`
+type TransferWorkflowEventFailedResponsePayload struct {
+	RequestedEventID uuid.UUID `json:"requested_event_id"`
+	TransferID       uuid.UUID `json:"transfer_id"`
+	FailureReason    string    `json:"failure_reason" binding:"required"`
+}
+
+type CreateBankToWalletDebitEvent struct {
+	EventID   uuid.UUID                  `json:"event_id" binding:"required"`
+	EventType string                     `json:"event_type" binding:"required"`
+	Payload   *CreateBankToWalletRequest `josn:"payload" binding:"required"`
 }

@@ -2,16 +2,20 @@ package activities
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"sampay-bank/constants"
 	models "sampay-bank/database/models"
 	"sampay-bank/dto"
 
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 func (a *Registry) CreateWalletToBankTransfer(
 	ctx context.Context,
-	request *dto.CreateBankCreditEvent,
+	request *dto.CreateWalletToBankCreditEvent,
 ) (*models.Transfer, error) {
 	transferRequest := &dto.CreateTrasferRequest{
 		EventID:           request.EventID,
@@ -31,13 +35,13 @@ func (a *Registry) CreateWalletToBankTransfer(
 	return transfer, nil
 }
 
-func (a *Registry) ExecuteWalletToBank(
+func (a *Registry) ExecuteWalletToBankTransfer(
 	ctx context.Context,
 	transferID uuid.UUID,
-	request *dto.CreateWalletToBankRequest,
+	request *dto.CreateWalletToBankCreditEvent,
 	newEvent *models.Event,
-) (*dto.WalletToBankResponse, error){
-	var result *dto.WalletToBankResponse
+) (*dto.CreateWorkflowTransferResult, error) {
+	var result *dto.CreateWorkflowTransferResult
 	err := a.DB.WithContext(ctx).Transaction(
 		func(tx *gorm.DB) error {
 			repo := a.Repo.WithTx(tx)
@@ -50,14 +54,14 @@ func (a *Registry) ExecuteWalletToBank(
 			if errT != nil {
 				return errT
 			}
-			bankAccount, errBA := repo.GetBankAccountByID(ctx, request.BankAccountID)
-			if errBA != nil{
+			bankAccount, errBA := repo.GetBankAccountByID(ctx, request.Payload.BankAccountID)
+			if errBA != nil {
 				return errBA
 			}
 
-			updatedAmount := bankAccount.Balance.Add(request.Amount)
+			updatedAmount := bankAccount.Balance.Add(request.Payload.Amount)
 			updatedBankAccount, errUBA := repo.UpdateBankBalance(ctx, bankAccount.ID, updatedAmount)
-			if errUBA != nil{
+			if errUBA != nil {
 				return errUBA
 			}
 
@@ -70,17 +74,17 @@ func (a *Registry) ExecuteWalletToBank(
 				},
 				[]*dto.CreateLedgerEntry{
 					{
-						AccountType: string(constants.LedgerAcoountWallet),
-						AccountID:   request.WalletID,
+						AccountType: string(constants.LedgerAccountWallet),
+						AccountID:   request.Payload.WalletID,
 						EntryType:   string(constants.LedgerEntryDebit),
-						Amount:      request.Amount,
+						Amount:      request.Payload.Amount,
 						Currency:    "INR",
 					},
 					{
 						AccountType: string(constants.LedgerAccountBankAccount),
 						AccountID:   updatedBankAccount.ID,
 						EntryType:   string(constants.LedgerEntryCredit),
-						Amount:      request.Amount,
+						Amount:      request.Payload.Amount,
 						Currency:    "INR",
 					},
 				},
@@ -107,49 +111,49 @@ func (a *Registry) ExecuteWalletToBank(
 				return errUT
 			}
 
-			responsePayload := &dto.TransferCompletedEvent{
-				EventID:        utils.GenerateUUID(),
-				TransferID:     updatedTransfer.ID,
-				RequestEventID: updatedEvent.ID,
+			// Mark event as processed.
+			updatedNewEvent, err := repo.UpdateEventStatus(
+				ctx,
+				newEvent.EventID,
+				string(constants.EventStatusProcessed),
+			)
+			if err != nil {
+				return fmt.Errorf(
+					"mark event processed: %w",
+					err,
+				)
 			}
 
-			payload, err := json.Marshal(responsePayload)
+			payload, err := json.Marshal(updatedTransfer)
 			if err != nil {
 				return fmt.Errorf("marshal response payload: %w", err)
 			}
 
 			jsonPayload := datatypes.JSON(payload)
 
-			outboundEvent := &dto.CreateEventRequest{
-				EventID:   responsePayload.EventID,
-				EventType: "bank.sampay.trasfer.completed",
+			outboundEventPayload := &dto.CreateEventRequest{
+				EventID:   updatedNewEvent.EventID,
+				EventType: string(constants.EventTypeWalletToBankTransferCompleted),
 				Direction: string(constants.EventDirectionOutbound),
 				Status:    string(constants.EventStatusPending),
 				Payload:   jsonPayload,
 			}
 
-			_, errCE := repo.CreateEvent(ctx, outboundEvent)
+			outboundEvent, errCE := repo.CreateEvent(ctx, outboundEventPayload)
 			if errCE != nil {
 				return fmt.Errorf("create outbound event: %w", errCE)
 			}
 
-			result = &dto.WalletToBankResponse{
-				TransferID: updatedTransfer.ID,
-				ReferenecID: transfer.ReferenceID,
-				RequestedEventID: event.ID,
-				BankAccountID: updatedBankAccount.ID,
-				Amount: request.Amount,
-				Currency: request.Currency,
-				OutboundEventID: ,
+			result = &dto.CreateWorkflowTransferResult{
+				Transfer:      updatedTransfer,
+				OutboundEvent: outboundEvent,
+				EventID:       updatedEvent.ID,
 			}
-
-
-
 			return nil
 		},
 	)
 
-	if err != nil{
+	if err != nil {
 		return nil, err
 	}
 
