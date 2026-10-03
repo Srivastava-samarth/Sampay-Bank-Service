@@ -21,9 +21,9 @@ func (a *Registry) CreateBankToWalletTransfer(
 ) (*models.Transfer, error) {
 	transferRequest := &dto.CreateTrasferRequest{
 		EventID:           request.EventID,
-		SenderAccountID:   request.Payload.WalletID,
+		SenderAccountID:   request.Payload.BankAccountID,
 		ReferenceID:       request.Payload.ReferenecID.String(),
-		ReceiverAccountID: request.Payload.BankAccountID,
+		ReceiverAccountID: request.Payload.WalletID,
 		TransferType:      string(constants.TransferTypeBankTransfer),
 		Amount:            request.Payload.Amount,
 		Currency:          request.Payload.Currency,
