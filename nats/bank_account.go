@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sampay-bank/constants"
+	models "sampay-bank/database/models"
 	"sampay-bank/dto"
 	"sampay-bank/temporal"
 	"sampay-bank/temporal/workflows"
@@ -50,63 +51,68 @@ func (c *Client) handleCreateBankAccount(
 	}
 
 	// idempotency check
-	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
-	if errEE != nil {
-		return errEE
-	}
+	existingEvent, err := c.service.GetEventByEventID(
+    context.Background(),
+    request.EventID,
+)
+if err != nil {
+    return err
+}
 
-	if existingEvent != nil {
-		switch existingEvent.Status {
-		case string(constants.EventStatusPending):
-			return nil
+var event *models.Event
 
-		case string(constants.EventStatusProcessing):
-			return nil
+if existingEvent != nil {
+    switch existingEvent.Status {
+    case string(constants.EventStatusProcessing),
+        string(constants.EventStatusProcessed),
+        string(constants.EventStatusFailed):
+        return nil
 
-		case string(constants.EventStatusProcessed):
-			return nil
+    case string(constants.EventStatusPending):
+        event = existingEvent
 
-		case string(constants.EventStatusFailed):
-			return nil
+    default:
+        return fmt.Errorf(
+            "unknown event status: %s",
+            existingEvent.Status,
+        )
+    }
+}
 
-		default:
-			return fmt.Errorf(
-				"unknown event status: %s",
-				existingEvent.Status,
-			)
-		}
-	}
+if existingEvent == nil {
+    eventPayload := &dto.CreateEventRequest{
+        EventID:   request.EventID,
+        EventType: request.EventType,
+        Status:    string(constants.EventStatusPending),
+        Direction: string(constants.EventDirectionInbound),
+        Payload:   datatypes.JSON(msg.Data()),
+    }
 
-	eventPayload := &dto.CreateEventRequest{
-		EventID:   request.EventID,
-		EventType: request.EventType,
-		Status:    string(constants.EventStatusPending),
-		Direction: string(constants.EventDirectionInbound),
-		Payload:   datatypes.JSON(msg.Data()),
-	}
+    event, err = c.service.CreateEvent(
+        context.Background(),
+        eventPayload,
+    )
+    if err != nil {
+        return err
+    }
+}
 
-	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
-	if errE != nil {
-		return errE
-	}
+workflowOptions := client.StartWorkflowOptions{
+    ID:        "bank-account-creation-" + event.EventID.String(),
+    TaskQueue: temporal.BankAccountCreationTaskQueue,
+}
 
-	workflowOptions := client.StartWorkflowOptions{
-		ID:        "bank-account-creation-" + event.EventID.String(),
-		TaskQueue: temporal.BankAccountCreationTaskQueue,
-	}
+_, err = c.temporalClient.ExecuteWorkflow(
+    context.Background(),
+    workflowOptions,
+    workflows.CreateBankAccountFlow,
+    request,
+)
+if err != nil {
+    return err
+}
 
-	_, errW := c.temporalClient.ExecuteWorkflow(
-		context.Background(),
-		workflowOptions,
-		workflows.CreateBankAccountFlow,
-		request,
-	)
-
-	if errW != nil {
-		return errW
-	}
-
-	return nil
+return nil
 }
 
 func (c *Client) handleBankToBankTransfer(

@@ -42,11 +42,11 @@ func main() {
 	}
 
 	event := CreateBankAccountEvent{
-		EventID:   uuid.New(),
+		EventID: uuid.MustParse("f3e345e6-0cfe-4c03-b430-8afeebbb8707"),
 		EventType: bankAccountCreateRequested,
 		Payload: CreateBankAccountRequest{
 			AccountType:   "primary",
-			AccountName: "Test Merchant 1",
+			AccountName: "Test Merchant 5",
 		},
 	}
 
