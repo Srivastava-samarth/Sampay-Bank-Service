@@ -57,3 +57,10 @@ type WalletToBankResponse struct {
 	Amount           decimal.Decimal `json:"amount" binding:"required"`
 	Currency         string          `json:"currency" binding:"required"`
 }
+
+type VaultTopupRequest struct {
+	ReferenecID uuid.UUID       `json:"reference_id" binding:"required"`
+	VaultID    uuid.UUID       `json:"vault_id" binding:"required"`
+	Amount     decimal.Decimal `json:"amount" binding:"required"`
+	Currency   string          `json:"currency" binding:"required"`
+}

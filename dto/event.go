@@ -80,3 +80,9 @@ type CreateBankToWalletDebitEvent struct {
 	EventType string                     `json:"event_type" binding:"required"`
 	Payload   *CreateBankToWalletRequest `josn:"payload" binding:"required"`
 }
+
+type CreateVaultTopupEvent struct {
+	EventID   uuid.UUID `json:"event_id" binding:"required"`
+	EventType string    `json:"event_type" binding:"required"`
+	Payload   *VaultTopupRequest `json:"payload" binding:"required"`
+}

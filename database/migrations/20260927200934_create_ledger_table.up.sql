@@ -50,7 +50,9 @@ CREATE TABLE ledger_entries (
     CONSTRAINT chk_ledger_entries_account_type
         CHECK (
             account_type IN (
-                'bank_account'
+                'bank_account',
+                'vault',
+                'wallet'
             )
         )
 );

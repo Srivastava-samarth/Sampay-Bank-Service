@@ -15,4 +15,5 @@ const (
     TransferTypeBankTransfer TransferType = "transfer"
     TransferTypeBankDebit    TransferType = "bank_debit"
     TransferTypeBankCredit   TransferType = "bank_credit"
+    TransferTypeVaultTopup   TransferType = "vault_topup"
 )

@@ -74,7 +74,9 @@ func (c *Client) handleBankingEvents(
 	case "sampay.bank.wallet.bank.credit.requested":
 		return c.handleBankCredit(msg)
 	case "sampay.bank.wallet.bank.debit.requested":
-		return c.handleBankDebit(msg)	
+		return c.handleBankDebit(msg)
+	case "sampay.bank.vault.topup.requested":
+		return c.handleVaultTopup(msg)		
 
 	default:
 		return fmt.Errorf(
