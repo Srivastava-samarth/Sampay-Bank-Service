@@ -5,11 +5,8 @@ CREATE TABLE transfers (
     event_id UUID NOT NULL UNIQUE,
     reference_id VARCHAR(100) NOT NULL UNIQUE,
 
-    sender_account_id UUID NOT NULL
-        REFERENCES bank_accounts(id),
-
-    receiver_account_id UUID NOT NULL
-        REFERENCES bank_accounts(id),
+    sender_account_id UUID NOT NULL,
+    receiver_account_id UUID NOT NULL,
 
     amount NUMERIC(20, 2) NOT NULL,
     currency VARCHAR(10) NOT NULL,
@@ -29,6 +26,11 @@ CREATE TABLE transfers (
 
     CONSTRAINT chk_transfers_different_accounts
         CHECK (sender_account_id <> receiver_account_id)
+
+    CHECK (
+        sender_account_id IN (SELECT id FROM bank_accounts)
+        OR receiver_account_id IN (SELECT id FROM bank_accounts)
+    )
 );
 
 CREATE INDEX idx_transfers_sender_account_id

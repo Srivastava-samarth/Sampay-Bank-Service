@@ -189,7 +189,7 @@ func (a *Registry) ExecuteBankToWalletTransfer(
 			jsonPayload := datatypes.JSON(payload)
 
 			outboundEventPayload := &dto.CreateEventRequest{
-				EventID:   updatedNewEvent.EventID,
+				EventID:   updatedNewEvent.ID,
 				EventType: string(constants.EventTypeBankToWalletTransferCompleted),
 				Direction: string(constants.EventDirectionOutbound),
 				Status:    string(constants.EventStatusPending),

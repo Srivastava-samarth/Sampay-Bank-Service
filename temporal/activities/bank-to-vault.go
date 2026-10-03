@@ -150,7 +150,7 @@ func (a *Registry) ExecuteBankToVaultTransfer(
 			jsonPayload := datatypes.JSON(payload)
 
 			outboundEventPayload := &dto.CreateEventRequest{
-				EventID:   updatedNewEvent.EventID,
+				EventID:   updatedNewEvent.ID,
 				EventType: string(constants.EventTypeVaultTopupCompleted),
 				Direction: string(constants.EventDirectionOutbound),
 				Status:    string(constants.EventStatusPending),
