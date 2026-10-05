@@ -80,7 +80,7 @@ func main() {
 	}
 
 	// Start consuming banking commands.
-	consumeContext, err := natsClient.ConsumeBankingCommands(consumer)
+	consumeContext, err := natsClient.ConsumeBankingCommands(ctx, consumer)
 	if err != nil {
 		log.Fatalf("failed to consume banking commands: %v", err)
 	}

@@ -2,7 +2,6 @@ package workflows
 
 import (
 	"fmt"
-	"log"
 	"sampay-bank/dto"
 	"time"
 
@@ -29,9 +28,6 @@ func CreateBankAccountFlow(
 	
 
 	var result dto.CreateBankAccountResult
-
-	log.Println("starting timer for 10 seconds")
-	workflow.Sleep(ctx, 10*time.Second)
 
 	// Business operation.
 	err := workflow.ExecuteActivity(
