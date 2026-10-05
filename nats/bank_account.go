@@ -20,6 +20,7 @@ import (
 const CreateBankAccountSubject = "bank.account.create.requested"
 
 func (c *Client) handleCreateBankAccount(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error {
 	// decode request
@@ -63,19 +64,25 @@ var event *models.Event
 
 if existingEvent != nil {
     switch existingEvent.Status {
-    case string(constants.EventStatusProcessing),
-        string(constants.EventStatusProcessed),
-        string(constants.EventStatusFailed):
+    case string(constants.EventStatusProcessing):
         return nil
+
+    case string(constants.EventStatusProcessed):
+        return c.publishDuplicateEvent(
+            ctx,
+            existingEvent,
+            constants.EventTypeCreateBankAccountDuplicate,
+        )
+
+    case string(constants.EventStatusFailed):
+        return c.publishDuplicateEvent(
+            ctx,
+            existingEvent,
+            constants.EventTypeCreateBankAccountDuplicate,
+        )
 
     case string(constants.EventStatusPending):
         event = existingEvent
-
-    default:
-        return fmt.Errorf(
-            "unknown event status: %s",
-            existingEvent.Status,
-        )
     }
 }
 
@@ -116,6 +123,7 @@ return nil
 }
 
 func (c *Client) handleBankToBankTransfer(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error {
 	var request *dto.CreateBankToBankTransferEvent
@@ -137,24 +145,33 @@ func (c *Client) handleBankToBankTransfer(
 	}
 
 	// idempotency check
-	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
-	if errEE != nil {
-		return errEE
+	existingEvent, err := c.service.GetEventByEventID(context.Background(), request.EventID)
+	if err != nil {
+		return err
 	}
 
+	var event *models.Event
 	if existingEvent != nil {
 		switch existingEvent.Status {
 		case string(constants.EventStatusPending):
-			return nil
+			event = existingEvent
 
 		case string(constants.EventStatusProcessing):
 			return nil
 
 		case string(constants.EventStatusProcessed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeBankToBankTransferDuplicate,
+			)
 
 		case string(constants.EventStatusFailed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeBankToBankTransferDuplicate,
+			)
 
 		default:
 			return fmt.Errorf(
@@ -172,9 +189,9 @@ func (c *Client) handleBankToBankTransfer(
 		Payload:   datatypes.JSON(msg.Data()),
 	}
 
-	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
-	if errE != nil {
-		return errE
+	event, err = c.service.CreateEvent(context.Background(), eventPayload)
+	if err != nil {
+		return err	
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
@@ -198,6 +215,7 @@ func (c *Client) handleBankToBankTransfer(
 }
 
 func (c *Client) handleBankCredit(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error {
 	var request *dto.CreateWalletToBankCreditEvent
@@ -219,24 +237,33 @@ func (c *Client) handleBankCredit(
 	}
 
 	// idempotency check
-	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
-	if errEE != nil {
-		return errEE
+	existingEvent, err := c.service.GetEventByEventID(context.Background(), request.EventID)
+	if err != nil {
+		return err
 	}
 
+	var event *models.Event
 	if existingEvent != nil {
 		switch existingEvent.Status {
 		case string(constants.EventStatusPending):
-			return nil
+			event = existingEvent
 
 		case string(constants.EventStatusProcessing):
 			return nil
 
 		case string(constants.EventStatusProcessed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeWalletToBankTransferDuplicate,
+			)
 
 		case string(constants.EventStatusFailed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeWalletToBankTransferDuplicate,
+			)
 
 		default:
 			return fmt.Errorf(
@@ -254,9 +281,9 @@ func (c *Client) handleBankCredit(
 		Payload:   datatypes.JSON(msg.Data()),
 	}
 
-	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
-	if errE != nil {
-		return errE
+	event, err = c.service.CreateEvent(context.Background(), eventPayload)
+	if err != nil {
+		return err
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
@@ -281,6 +308,7 @@ func (c *Client) handleBankCredit(
 }
 
 func (c *Client) handleBankDebit(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error{
 	var request *dto.CreateBankToWalletDebitEvent
@@ -302,24 +330,33 @@ func (c *Client) handleBankDebit(
 	}
 
 	// idempotency check
-	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
-	if errEE != nil {
-		return errEE
+	existingEvent, err := c.service.GetEventByEventID(context.Background(), request.EventID)
+	if err != nil {
+		return err
 	}
 
+	var event *models.Event
 	if existingEvent != nil {
 		switch existingEvent.Status {
 		case string(constants.EventStatusPending):
-			return nil
+			event = existingEvent
 
 		case string(constants.EventStatusProcessing):
 			return nil
 
 		case string(constants.EventStatusProcessed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeBankToWalletTransferDuplicate,
+			)
 
 		case string(constants.EventStatusFailed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeBankToWalletTransferDuplicate,
+			)
 
 		default:
 			return fmt.Errorf(
@@ -337,9 +374,9 @@ func (c *Client) handleBankDebit(
 		Payload:   datatypes.JSON(msg.Data()),
 	}
 
-	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
-	if errE != nil {
-		return errE
+	event, err = c.service.CreateEvent(context.Background(), eventPayload)
+	if err != nil {
+		return err
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
@@ -363,6 +400,7 @@ func (c *Client) handleBankDebit(
 }
 
 func (c *Client) handleVaultTopup(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error {
 	var request *dto.CreateVaultTopupEvent	
@@ -384,24 +422,33 @@ func (c *Client) handleVaultTopup(
 	}
 
 	// idempotency check
-	existingEvent, errEE := c.service.GetEventByEventID(context.Background(), request.EventID)
-	if errEE != nil {
-		return errEE
+	existingEvent, err := c.service.GetEventByEventID(context.Background(), request.EventID)
+	if err != nil {
+		return err
 	}
 
+	var event *models.Event
 	if existingEvent != nil {
 		switch existingEvent.Status {
 		case string(constants.EventStatusPending):
-			return nil
+			event = existingEvent
 
 		case string(constants.EventStatusProcessing):
 			return nil
 
 		case string(constants.EventStatusProcessed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeVaultTopupDuplicate,
+			)
 
 		case string(constants.EventStatusFailed):
-			return nil
+			return c.publishDuplicateEvent(
+				ctx,
+				existingEvent,
+				constants.EventTypeVaultTopupDuplicate,
+			)
 
 		default:
 			return fmt.Errorf(
@@ -419,9 +466,9 @@ func (c *Client) handleVaultTopup(
 		Payload:   datatypes.JSON(msg.Data()),
 	}
 
-	event, errE := c.service.CreateEvent(context.Background(), eventPayload)
-	if errE != nil {
-		return errE
+	event, err = c.service.CreateEvent(context.Background(), eventPayload)
+	if err != nil {
+		return err
 	}
 
 	workflowOptions := client.StartWorkflowOptions{
@@ -442,4 +489,41 @@ func (c *Client) handleVaultTopup(
 	}
 
 	return nil
+}
+
+func (c *Client) publishDuplicateEvent(
+    ctx context.Context,
+    event *models.Event,
+    eventType constants.EventType,
+) error {
+    duplicateEvent := &dto.CreateEventRequest{
+        EventID:   event.EventID,
+        EventType: string(eventType),
+        Status:    string(constants.EventStatusPending),
+        Direction: string(constants.EventDirectionOutbound),
+        Payload:   event.Payload,
+    }
+
+    createdEvent, err := c.service.CreateEvent(ctx, duplicateEvent)
+    if err != nil {
+        return fmt.Errorf("create duplicate event: %w", err)
+    }
+
+    if err := c.Publish(
+        ctx,
+        eventType,
+        createdEvent.Payload,
+    ); err != nil {
+        return fmt.Errorf("publish duplicate event: %w", err)
+    }
+
+    if _, err := c.service.UpdateEventStatus(
+        ctx,
+        createdEvent.EventID,
+        string(constants.EventStatusProcessed),
+    ); err != nil {
+        return fmt.Errorf("mark duplicate event processed: %w", err)
+    }
+
+    return nil
 }

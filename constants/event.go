@@ -27,6 +27,11 @@ const (
 	EventTypeWalletToBankTransferFailed    EventType = "bank.sampay.wallet.to.bank.transfer.failed"
 	EventTypeBankToWalletTransferCompleted EventType = "bank.sampay.bank.to.wallet.transfer.completed"
 	EventTypeBankToWalletTransferFailed    EventType = "bank.sampay.bank.to.wallet.transfer.failed"
+	EventTypeCreateBankAccountDuplicate    EventType = "bank.sampay.create.bank.account.duplicate"
+	EventTypeBankToBankTransferDuplicate   EventType = "bank.sampay.bank.to.bank.transfer.duplicate"
+	EventTypeWalletToBankTransferDuplicate EventType = "bank.sampay.wallet.to.bank.transfer.duplicate"
+	EventTypeBankToWalletTransferDuplicate EventType = "bank.sampay.bank.to.wallet.transfer.duplicate"
+	EventTypeVaultTopupDuplicate           EventType = "bank.sampay.vault.topup.duplicate"
 	EventTypeVaultTopupCompleted           EventType = "bank.sampay.vault.topup.completed"
 	EventTypeVaultTopupFailed              EventType = "bank.sampay.vault.topup.failed"
 )

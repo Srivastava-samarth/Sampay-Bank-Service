@@ -33,11 +33,12 @@ func (c *Client) CreateBankingCommandsConsumer(
 }
 
 func (c *Client) ConsumeBankingCommands(
+	ctx context.Context,
 	consumer jetstream.Consumer,
 ) (jetstream.ConsumeContext, error) {
 	consumeContext, err := consumer.Consume(
 		func(msg jetstream.Msg) {
-			if err := c.handleBankingEvents(msg); err != nil {
+			if err := c.handleBankingEvents(ctx, msg); err != nil {
 				log.Printf("handle banking event: %v", err)
 				return
 			}
@@ -58,6 +59,7 @@ func (c *Client) ConsumeBankingCommands(
 }
 
 func (c *Client) handleBankingEvents(
+	ctx context.Context,
 	msg jetstream.Msg,
 ) error {
 	log.Printf(
@@ -68,15 +70,15 @@ func (c *Client) handleBankingEvents(
 
 	switch msg.Subject() {
 	case "sampay.bank.account.create.requested":
-		return c.handleCreateBankAccount(msg)
+		return c.handleCreateBankAccount(ctx, msg)
 	case "sampay.bank.transfer.requested":
-		return c.handleBankToBankTransfer(msg)
+		return c.handleBankToBankTransfer(ctx, msg)
 	case "sampay.bank.wallet.bank.credit.requested":
-		return c.handleBankCredit(msg)
+		return c.handleBankCredit(ctx, msg)
 	case "sampay.bank.wallet.bank.debit.requested":
-		return c.handleBankDebit(msg)
+		return c.handleBankDebit(ctx, msg)
 	case "sampay.bank.vault.topup.requested":
-		return c.handleVaultTopup(msg)		
+		return c.handleVaultTopup(ctx, msg)		
 
 	default:
 		return fmt.Errorf(
