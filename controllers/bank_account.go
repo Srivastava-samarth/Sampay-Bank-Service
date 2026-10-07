@@ -1,27 +1,94 @@
 package controllers
 
-import "github.com/gin-gonic/gin"
+import (
+	"net/http"
+	"sampay-bank/dto"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
 
 func (c *Controllers) GetBankAccount() gin.HandlerFunc{
 	return func(ctx *gin.Context) {
-		// Example of using the configuration
-		xAPIKey := c.cfg.Internal.XAPIKey
-		_ = xAPIKey // Do something with the API key, e.g., validate it
+		id := ctx.Param("id")
+		parsedID, errP := uuid.Parse(id)
+		if errP != nil {
+			dto.Fail(
+				ctx,
+				http.StatusBadRequest,
+				"PARSING_ERROR",
+				errP.Error(),
+			)
+			return
+		}
 
-		ctx.JSON(200, gin.H{
-			"message": "GetBankAccount",
-		})
+		bankAccount, errBA := c.Services.GetBankAccount(ctx, parsedID)
+		if errBA != nil {
+			dto.Fail(
+				ctx,
+				http.StatusInternalServerError,
+				"ERROR_FETCHING_BANK_ACCOUNT",
+				errBA.Error(),
+			)
+			return
+		}
+
+		dto.Respond(
+			ctx,
+			http.StatusOK,
+			bankAccount,
+		)
+	}
+}
+
+func (c *Controllers) GetBankAccountsByIDs() gin.HandlerFunc{
+	return func(ctx *gin.Context) {
+		var request []uuid.UUID
+		if err := ctx.ShouldBindJSON(&request); err != nil {
+			dto.Fail(
+				ctx,
+				http.StatusBadRequest,
+				"INVALID_REQUEST",
+				err.Error(),
+			)
+			return
+		}
+
+		bankAccounts, errBA := c.Services.GetBankAccountsByIDs(ctx, request)
+		if errBA != nil {
+			dto.Fail(
+				ctx,
+				http.StatusInternalServerError,
+				"ERROR_FETCHING_BANK_ACCOUNTS",
+				errBA.Error(),
+			)
+			return
+		}
+		dto.Respond(
+			ctx,
+			http.StatusOK,
+			bankAccounts,
+		)
 	}
 }
 
 func (c *Controllers) GetBankAccounts() gin.HandlerFunc{
 	return func(ctx *gin.Context) {
-		// Example of using the configuration
-		xAPIKey := c.cfg.Internal.XAPIKey
-		_ = xAPIKey // Do something with the API key, e.g., validate it
+		bankAccounts, errBA := c.Services.ListBankAccounts(ctx)
+		if errBA != nil {
+			dto.Fail(
+				ctx,
+				http.StatusInternalServerError,
+				"ERROR_FETCHING_BANK_ACCOUNTS",
+				errBA.Error(),
+			)
+			return
+		}
 
-		ctx.JSON(200, gin.H{
-			"message": "GetBankAccounts",
-		})
+		dto.Respond(
+			ctx,
+			http.StatusOK,
+			bankAccounts,
+		)
 	}
 }

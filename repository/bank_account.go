@@ -97,3 +97,18 @@ func (r *Repository) UpdateBankBalance(
 
 	return bankAccount, nil
 }
+
+func (r *Repository) GetBankAccountsByIDs(
+	ctx context.Context,
+	ids []uuid.UUID,
+) ([]models.BankAccount, error){
+	var accounts []models.BankAccount
+	err := r.DB.WithContext(ctx).
+		Where("id IN ?", ids).
+		Find(&accounts).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return accounts, nil
+}

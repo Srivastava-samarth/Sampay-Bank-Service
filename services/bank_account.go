@@ -50,3 +50,45 @@ func (s *Services) UpdateBankBalance(
 
 	return bankAccount, nil
 }
+
+func (s *Services) GetBankAccount(
+	ctx context.Context,
+	bankAccountID uuid.UUID,
+) (*models.BankAccount, error){
+	if bankAccountID == uuid.Nil{
+		return nil, errors.New("bank_account_id is required")
+	}
+
+	bankAccount, errBA := s.Repo.GetBankAccountByID(ctx, bankAccountID)
+	if errBA != nil{
+		return nil, errBA
+	}
+
+	return bankAccount, nil
+}
+
+func (s *Services) GetBankAccountsByIDs(
+	ctx context.Context,
+	bankAccountIDs []uuid.UUID,
+) ([]models.BankAccount, error){
+	if len(bankAccountIDs) == 0{
+		return nil, errors.New("bank_account_ids is required")
+	}	
+
+	bankAccounts, errBA := s.Repo.GetBankAccountsByIDs(ctx, bankAccountIDs)
+	if errBA != nil{
+		return nil, errBA
+	}
+
+	return bankAccounts, nil
+}
+
+func (s *Services) ListBankAccounts(
+	ctx context.Context,
+) ([]models.BankAccount, error){
+	bankAccounts, errBA := s.Repo.ListBankAccounts(ctx)
+	if errBA != nil{
+		return nil, errBA
+	}
+	return bankAccounts, nil
+}
