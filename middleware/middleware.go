@@ -21,4 +21,12 @@ func RequestTimeout(timeout time.Duration) gin.HandlerFunc {
 	}
 }
 
-func ValidateXApiKey()
+func ValidateXApiKey(apiKey string) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		if ctx.GetHeader("X-API-Key") != apiKey {
+			ctx.AbortWithStatus(401)
+			return
+		}
+		ctx.Next()
+	}
+}
