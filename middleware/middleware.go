@@ -20,3 +20,5 @@ func RequestTimeout(timeout time.Duration) gin.HandlerFunc {
 		ctx.Next()
 	}
 }
+
+func ValidateXApiKey()
