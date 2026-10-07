@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"log"
 	"net/http"
 
@@ -11,6 +12,7 @@ import (
 	"sampay-bank/nats"
 	"sampay-bank/repository"
 	"sampay-bank/routes"
+	"sampay-bank/security"
 	"sampay-bank/services"
 	"sampay-bank/temporal"
 	"sampay-bank/temporal/activities"
@@ -27,6 +29,21 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("failed to load configuration: %v", err)
+	}
+
+	bankingPublicKey, bankingPrivateKey, err :=
+		security.GenerateKeyPair()
+	if err != nil {
+		log.Fatalf("generate banking service keys: %v", err)
+	}
+
+	// Test-only SamPay public key.
+	// This corresponds to the private key used by the test publisher.
+	sampayPublicKey, err := base64.StdEncoding.DecodeString(
+		"njO4rOktOezIMmmnNklKtu1JjZYid8seyjqzTMMSiGo=",
+	)
+	if err != nil {
+		log.Fatalf("decode SamPay public key: %v", err)
 	}
 
 	// Connect to database.
@@ -57,11 +74,18 @@ func main() {
 		&cfg.Nats,
 		service,
 		temporalClient,
+		bankingPrivateKey,
+		sampayPublicKey,
 	)
 	if err != nil {
 		log.Fatalf("failed to create NATS client: %v", err)
 	}
+	if err != nil {
+		log.Fatalf("failed to create NATS client: %v", err)
+	}
 	defer natsClient.Close()
+
+	_ = bankingPublicKey // Will be used/distributed later.
 
 	if err := natsClient.DeleteBankingEventsStream(ctx); err != nil {
 		log.Printf("delete banking events stream: %v", err)
@@ -80,7 +104,10 @@ func main() {
 	}
 
 	// Start consuming banking commands.
-	consumeContext, err := natsClient.ConsumeBankingCommands(ctx, consumer)
+	consumeContext, err := natsClient.ConsumeBankingCommands(
+		ctx,
+		consumer,
+	)
 	if err != nil {
 		log.Fatalf("failed to consume banking commands: %v", err)
 	}

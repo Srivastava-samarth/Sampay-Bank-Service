@@ -7,6 +7,7 @@ import (
 
 	"sampay-bank/constants"
 	"sampay-bank/dto"
+	"sampay-bank/security"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
@@ -146,7 +147,11 @@ func (r *Registry) PublishBankAccountCreated(
 	if err := r.Publisher.Publish(
 		ctx,
 		constants.EventTypeBankAccountCreated,
-		jsonPayload,
+		security.EventEnvelope{
+			EventID:   event.EventID,
+			EventType: string(constants.EventTypeBankAccountCreated),
+			Payload:   json.RawMessage(jsonPayload),
+		},
 	); err != nil {
 		return fmt.Errorf("publish bank account event: %w", err)
 	}
@@ -186,7 +191,11 @@ func (r *Registry) PublishBankAccountFailed(
 	if err := r.Publisher.Publish(
 		ctx,
 		constants.EventTypeBankAccountCreateFailed,
-		jsonPayload,
+		security.EventEnvelope{
+			EventID:   event.EventID,
+			EventType: string(constants.EventTypeBankAccountCreateFailed),
+			Payload:   json.RawMessage(jsonPayload),
+		},
 	); err != nil {
 		return fmt.Errorf("publish bank account event: %w", err)
 	}
