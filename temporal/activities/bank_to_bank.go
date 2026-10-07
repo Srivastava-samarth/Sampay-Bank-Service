@@ -8,6 +8,7 @@ import (
 	"sampay-bank/constants"
 	models "sampay-bank/database/models"
 	"sampay-bank/dto"
+	"sampay-bank/security"
 	"sampay-bank/utils"
 
 	"github.com/google/uuid"
@@ -250,10 +251,19 @@ func (r *Registry) PublishBankTransferCompleted(
 		return fmt.Errorf("outbound event not found: %s", outgoingEventPayload.EventID)
 	}
 
+	jsonPayload, err := json.Marshal(event.Payload)
+	if err != nil {
+		return fmt.Errorf("marshal outbound event payload: %w", err)
+	}
+
 	if err := r.Publisher.Publish(
 		ctx,
 		subject,
-		event.Payload,
+		security.EventEnvelope{
+			EventID:   event.EventID,
+			EventType: string(subject),
+			Payload:   json.RawMessage(jsonPayload),
+		},
 	); err != nil {
 		return fmt.Errorf("publish bank transfer event: %w", err)
 	}
@@ -284,10 +294,19 @@ func (r *Registry) PublishBankTransferFailed(
 		return fmt.Errorf("event not found: %s", outgoingFailedEventPayload.RequestedEventID)
 	}
 
+	jsonPayload, err := json.Marshal(event.Payload)
+	if err != nil {
+		return fmt.Errorf("marshal response payload: %w", err)
+	}
+
 	if err := r.Publisher.Publish(
 		ctx,
 		subject,
-		event.Payload,
+		security.EventEnvelope{
+			EventID:   event.EventID,
+			EventType: string(subject),
+			Payload:   json.RawMessage(jsonPayload),
+		},
 	); err != nil {
 		return fmt.Errorf("publish bank transfer failed event: %w", err)
 	}
@@ -295,7 +314,7 @@ func (r *Registry) PublishBankTransferFailed(
 	if _, err := r.Services.UpdateEventStatus(
 		ctx,
 		event.EventID,
-		string(constants.EventStatusFailed),
+		string(constants.EventStatusFailed),		
 	); err != nil {
 		return fmt.Errorf("mark event completed: %w", err)
 	}

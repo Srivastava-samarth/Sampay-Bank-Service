@@ -5,6 +5,7 @@ import (
 	"sampay-bank/config"
 	"sampay-bank/constants"
 	"sampay-bank/repository"
+	"sampay-bank/security"
 	"sampay-bank/services"
 
 	"gorm.io/gorm"
@@ -14,7 +15,7 @@ type EventPublisher interface {
 	Publish(
 		ctx context.Context,
 		subject constants.EventType,
-		data []byte,
+		event security.EventEnvelope,
 	) error
 }
 
