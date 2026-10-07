@@ -8,6 +8,7 @@ import (
 	"sampay-bank/constants"
 	models "sampay-bank/database/models"
 	"sampay-bank/dto"
+	"sampay-bank/security"
 	"sampay-bank/temporal"
 	"sampay-bank/temporal/workflows"
 
@@ -509,10 +510,19 @@ func (c *Client) publishDuplicateEvent(
         return fmt.Errorf("create duplicate event: %w", err)
     }
 
+	jsonPayload, err := json.Marshal(createdEvent)
+	if err != nil {
+		return fmt.Errorf("marshal duplicate event payload: %w", err)
+	}
+
     if err := c.Publish(
         ctx,
         eventType,
-        createdEvent.Payload,
+        security.EventEnvelope{
+			EventID:   createdEvent.EventID,
+			EventType: string(eventType),
+			Payload:   json.RawMessage(jsonPayload),
+		},
     ); err != nil {
         return fmt.Errorf("publish duplicate event: %w", err)
     }

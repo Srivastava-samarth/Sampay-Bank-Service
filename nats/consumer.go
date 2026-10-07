@@ -2,8 +2,10 @@ package nats
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"sampay-bank/security"
 
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -38,6 +40,21 @@ func (c *Client) ConsumeBankingCommands(
 ) (jetstream.ConsumeContext, error) {
 	consumeContext, err := consumer.Consume(
 		func(msg jetstream.Msg) {
+			var event security.SignedEvent
+
+			if err := json.Unmarshal(msg.Data(), &event); err != nil {
+				log.Printf("unmarshal banking event: %v", err)
+				return
+			}
+
+			if err := c.verifier.VerifyEvent(event); err != nil {
+				log.Printf(
+					"invalid event signature subject=%s: %v",
+					msg.Subject(),
+					err,
+				)
+				return
+			}
 			if err := c.handleBankingEvents(ctx, msg); err != nil {
 				log.Printf("handle banking event: %v", err)
 				return
@@ -78,7 +95,7 @@ func (c *Client) handleBankingEvents(
 	case "sampay.bank.wallet.bank.debit.requested":
 		return c.handleBankDebit(ctx, msg)
 	case "sampay.bank.vault.topup.requested":
-		return c.handleVaultTopup(ctx, msg)		
+		return c.handleVaultTopup(ctx, msg)
 
 	default:
 		return fmt.Errorf(
