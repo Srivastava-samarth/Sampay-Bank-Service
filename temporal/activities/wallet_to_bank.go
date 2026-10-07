@@ -22,7 +22,7 @@ func (a *Registry) CreateWalletToBankTransfer(
 		SenderAccountID:   request.Payload.WalletID,
 		ReferenceID:       request.Payload.ReferenecID.String(),
 		ReceiverAccountID: request.Payload.BankAccountID,
-		TransferType:      string(constants.TransferTypeBankTransfer),
+		TransferType:      string(constants.TransferTypeBankCredit),
 		Amount:            request.Payload.Amount,
 		Currency:          request.Payload.Currency,
 	}

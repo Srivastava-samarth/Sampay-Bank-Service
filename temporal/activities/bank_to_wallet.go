@@ -24,7 +24,7 @@ func (a *Registry) CreateBankToWalletTransfer(
 		SenderAccountID:   request.Payload.BankAccountID,
 		ReferenceID:       request.Payload.ReferenecID.String(),
 		ReceiverAccountID: request.Payload.WalletID,
-		TransferType:      string(constants.TransferTypeBankTransfer),
+		TransferType:      string(constants.TransferTypeBankDebit),
 		Amount:            request.Payload.Amount,
 		Currency:          request.Payload.Currency,
 	}
