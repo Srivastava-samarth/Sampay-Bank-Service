@@ -15,8 +15,10 @@ type Config struct {
 }
 
 type InternalConfig struct {
-	SampayBankAccountID string
-	XAPIKey             string
+	SampayBankAccountID  string
+	XAPIKey              string
+	SampayPublicKey      string
+	SampayBankPrivateKey string
 }
 
 type TemporalConfig struct {
@@ -63,6 +65,8 @@ func Load() (*Config, error) {
 		Internal: InternalConfig{
 			SampayBankAccountID: os.Getenv("SAMPAY_INTERNAL_BANK_ACCOUNT_ID"),
 			XAPIKey:             os.Getenv("X-API-KEY"),
+			SampayPublicKey:     os.Getenv("SAMPAY_PUBLIC_KEY"),
+			SampayBankPrivateKey: os.Getenv("SAMPAY_BANK_PRIVATE_KEY"),
 		},
 	}
 
@@ -99,6 +103,18 @@ func (cfg Config) validate() error {
 	}
 	if cfg.Nats.URL == "" {
 		return errors.New("missing required configuration: SAMPAY_BANK_NATS_URL")
+	}
+	if cfg.Internal.SampayBankAccountID == "" {
+		return errors.New("missing required configuration: SAMPAY_INTERNAL_BANK_ACCOUNT_ID")
+	}
+	if cfg.Internal.XAPIKey == "" {
+		return errors.New("missing required configuration: X-API-KEY")
+	}
+	if cfg.Internal.SampayPublicKey == "" {
+		return errors.New("missing required configuration: SAMPAY_PUBLIC_KEY")
+	}
+	if cfg.Internal.SampayBankPrivateKey == "" {
+		return errors.New("missing required configuration: SAMPAY_BANK_PRIVATE_KEY")
 	}
 	return nil
 }
