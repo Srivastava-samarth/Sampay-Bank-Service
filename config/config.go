@@ -10,19 +10,20 @@ import (
 type Config struct {
 	Database DatabaseConfig
 	Temporal TemporalConfig
-	Nats   NatsConfig
+	Nats     NatsConfig
 	Internal InternalConfig
 }
 
 type InternalConfig struct {
 	SampayBankAccountID string
+	XAPIKey             string
 }
 
 type TemporalConfig struct {
 	Host string
 }
 
-type NatsConfig struct{
+type NatsConfig struct {
 	URL string
 }
 
@@ -61,6 +62,7 @@ func Load() (*Config, error) {
 		},
 		Internal: InternalConfig{
 			SampayBankAccountID: os.Getenv("SAMPAY_INTERNAL_BANK_ACCOUNT_ID"),
+			XAPIKey:             os.Getenv("X-API-KEY"),
 		},
 	}
 
@@ -95,7 +97,7 @@ func (cfg Config) validate() error {
 	if cfg.Temporal.Host == "" {
 		return errors.New("missing required configuration: SAMPAY_TEMPORAL_HOST")
 	}
-	if cfg.Nats.URL == ""{
+	if cfg.Nats.URL == "" {
 		return errors.New("missing required configuration: SAMPAY_BANK_NATS_URL")
 	}
 	return nil

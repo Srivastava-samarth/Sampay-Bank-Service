@@ -9,6 +9,7 @@ import (
 	"sampay-bank/config"
 	"sampay-bank/controllers"
 	"sampay-bank/database"
+	"sampay-bank/middleware"
 	"sampay-bank/nats"
 	"sampay-bank/repository"
 	"sampay-bank/routes"
@@ -22,7 +23,6 @@ import (
 )
 
 func main() {
-	router := gin.Default()
 	ctx := context.Background()
 
 	// Load configuration.
@@ -59,8 +59,7 @@ func main() {
 	service := services.NewServices(repo)
 
 	// Initialize controllers and routes.
-	controller := controllers.NewControllers(service)
-	_ = routes.NewRouter(controller)
+	controller := controllers.NewControllers(cfg, service)
 
 	// Initialize Temporal client.
 	temporalClient, err := temporal.NewClient(&cfg.Temporal)
@@ -133,6 +132,16 @@ func main() {
 			}
 		}(w)
 	}
+
+	middlewares := middleware.NewAuthMiddleware(&cfg.Internal)
+
+	router := gin.Default()
+
+	api := router.Group("/api/v1")
+
+	mainRouter := routes.NewRouter(middlewares, controller)
+
+	mainRouter.RegisterRoutes(api, middlewares.ValidateXApiKey())
 
 	// Health check.
 	router.GET("/health", func(c *gin.Context) {
