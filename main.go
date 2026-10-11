@@ -140,7 +140,7 @@ func main() {
 
 	log.Println("Starting server on :8081")
 
-	if err := router.Run(":8081"); err != nil {
+	if err := router.Run(":8082"); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
 }

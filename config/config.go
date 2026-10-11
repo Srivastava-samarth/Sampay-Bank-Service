@@ -64,7 +64,7 @@ func Load() (*Config, error) {
 		},
 		Internal: InternalConfig{
 			SampayBankAccountID: os.Getenv("SAMPAY_INTERNAL_BANK_ACCOUNT_ID"),
-			XAPIKey:             os.Getenv("X-API-KEY"),
+			XAPIKey:             os.Getenv("X_API_KEY"),
 			SampayPublicKey:     os.Getenv("SAMPAY_PUBLIC_KEY"),
 			SampayBankPrivateKey: os.Getenv("SAMPAY_BANK_PRIVATE_KEY"),
 		},
