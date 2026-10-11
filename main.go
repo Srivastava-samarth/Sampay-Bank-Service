@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"log"
 	"net/http"
 
@@ -29,11 +30,14 @@ func main() {
 		log.Fatalf("failed to load configuration: %v", err)
 	}
 
-	bankingPrivateKey := []byte(cfg.Internal.SampayBankPrivateKey)
+	bankingPrivateKey, errD := base64.StdEncoding.DecodeString(cfg.Internal.SampayBankPrivateKey)
+	if errD != nil{
+		log.Fatalf("decode bank private key: %v", err)
+	}
 
-	sampayPublicKey := []byte(cfg.Internal.SampayPublicKey)
-	if err != nil {
-		log.Fatalf("decode SamPay public key: %v", err)
+	sampayPublicKey,errDD := base64.StdEncoding.DecodeString(cfg.Internal.SampayPublicKey)
+	if errDD != nil {
+		log.Fatalf("decode SamPay public key: %v", errDD)
 	}
 
 	// Connect to database.
@@ -138,7 +142,7 @@ func main() {
 		})
 	})
 
-	log.Println("Starting server on :8081")
+	log.Println("Starting server on :8082")
 
 	if err := router.Run(":8082"); err != nil {
 		log.Fatalf("server failed: %v", err)
