@@ -10,8 +10,10 @@ func (r *Router) RegisterRoutes(
 ) {
 	bankAccountGroup := router.Group("/bank-accounts")
 
-	bankAccountGroup.GET("/:id", r.Controller.GetBankAccount(),
+	bankAccountGroup.GET(
+		"/:id",
 		r.Middlewares.ValidateXApiKey(),
+		r.Controller.GetBankAccount(),
 	)
 
 	bankAccountGroup.GET("/", r.Controller.GetBankAccounts(),

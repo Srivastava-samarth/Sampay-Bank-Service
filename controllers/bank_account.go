@@ -33,11 +33,7 @@ func (c *Controllers) GetBankAccount() gin.HandlerFunc{
 			return
 		}
 
-		dto.Respond(
-			ctx,
-			http.StatusOK,
-			bankAccount,
-		)
+ 		ctx.JSON(http.StatusOK, bankAccount)
 	}
 }
 
