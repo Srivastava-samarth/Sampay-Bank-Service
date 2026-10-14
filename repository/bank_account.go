@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"sampay-bank/constants"
 	models "sampay-bank/database/models"
 	"sampay-bank/dto"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -70,9 +72,9 @@ func (r *Repository) UpdateBankBalance(
 	ctx context.Context,
 	bankAccountID uuid.UUID,
 	balance decimal.Decimal,
-) (*models.BankAccount, error){
+) (*models.BankAccount, error) {
 	updates := map[string]interface{}{
-		"balance":     balance,
+		"balance":    balance,
 		"updated_at": time.Now(),
 	}
 
@@ -101,7 +103,7 @@ func (r *Repository) UpdateBankBalance(
 func (r *Repository) GetBankAccountsByIDs(
 	ctx context.Context,
 	ids []uuid.UUID,
-) ([]models.BankAccount, error){
+) ([]models.BankAccount, error) {
 	var accounts []models.BankAccount
 	err := r.DB.WithContext(ctx).
 		Where("id IN ?", ids).
@@ -111,4 +113,63 @@ func (r *Repository) GetBankAccountsByIDs(
 	}
 
 	return accounts, nil
+}
+
+func (r *Repository) UpdateBankAccountStatus(
+	ctx context.Context,
+	bankAccountID uuid.UUID,
+	status string,
+) (*models.BankAccount, error) {
+	updates := map[string]interface{}{
+		"updated_at": time.Now(),
+		"status":     status,
+	}
+
+	if err := r.DB.WithContext(ctx).
+		Model(&models.BankAccount{}).
+		Where("id = ?", bankAccountID).
+		Updates(&updates).
+		Error; err != nil {
+		return nil, err
+	}
+
+	var bankAccount *models.BankAccount
+	if err := r.DB.WithContext(ctx).Where("id = ?", bankAccountID).Take(&bankAccount).Error; err != nil{
+		return nil, err
+	}
+
+	return bankAccount, nil
+}
+
+func (r *Repository) UpdateBankAccountBalance(
+    ctx context.Context,
+    bankAccountID uuid.UUID,
+    balance decimal.Decimal,
+) (*models.BankAccount, error) {
+    updates := map[string]interface{}{
+        "updated_at": time.Now(),
+        "balance":    gorm.Expr("balance + ?", balance),
+    }
+
+    result := r.DB.WithContext(ctx).
+        Model(&models.BankAccount{}).
+        Where("id = ?", bankAccountID).
+        Updates(updates)
+
+    if result.Error != nil {
+        return nil, result.Error
+    }
+
+    if result.RowsAffected == 0 {
+        return nil, fmt.Errorf("bank account not found: %s", bankAccountID)
+    }
+
+    var bankAccount models.BankAccount
+    if err := r.DB.WithContext(ctx).
+        Where("id = ?", bankAccountID).
+        Take(&bankAccount).Error; err != nil {
+        return nil, err
+    }
+
+    return &bankAccount, nil
 }

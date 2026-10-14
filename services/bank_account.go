@@ -92,3 +92,45 @@ func (s *Services) ListBankAccounts(
 	}
 	return bankAccounts, nil
 }
+
+func (s *Services) UpdateBankAccountStatus(
+	ctx context.Context,
+	bankAccountID uuid.UUID,
+	status string,
+) (*models.BankAccount, error){
+	if bankAccountID == uuid.Nil{
+		return nil, errors.New("bank_account_id is required")
+	}
+
+	if status == ""{
+		return nil, errors.New("status is required")
+	}
+
+	bankAccount, errBA := s.Repo.UpdateBankAccountStatus(ctx, bankAccountID, status)
+	if errBA != nil{
+		return nil, errBA
+	}
+
+	return bankAccount, nil
+}
+
+func (s *Services) UpdateBankAccountBalance(
+	ctx context.Context,
+	bankAccountID uuid.UUID,
+	balance decimal.Decimal,
+) (*models.BankAccount, error){
+	if bankAccountID == uuid.Nil{
+		return nil, errors.New("bank_account_id is required")
+	}
+
+	if balance == decimal.Zero{
+		return nil, errors.New("status is required")
+	}
+
+	bankAccount, errBA := s.Repo.UpdateBankAccountBalance(ctx, bankAccountID, balance)
+	if errBA != nil{
+		return nil, errBA
+	}
+
+	return bankAccount, nil
+}
