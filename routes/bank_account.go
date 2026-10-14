@@ -24,4 +24,14 @@ func (r *Router) RegisterRoutes(
 		r.Middlewares.ValidateXApiKey(),
 	)
 
+	bankAccountGroup.PATCH("/bank_account_id/status",
+		r.Middlewares.ValidateXApiKey(),
+		r.Controller.UpdateBankAccountStatus(),
+	)
+
+	bankAccountGroup.PATCH("/bank_account_id/balance",
+		r.Middlewares.ValidateXApiKey(),
+		r.Controller.UpdateBankAccountBalance(),
+	)
+
 }
