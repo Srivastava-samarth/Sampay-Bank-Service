@@ -64,3 +64,11 @@ type VaultTopupRequest struct {
 	Amount     decimal.Decimal `json:"amount" binding:"required"`
 	Currency   string          `json:"currency" binding:"required"`
 }
+
+type UpdateBankAccountStatusRequest struct{
+	Status string `json:"status" binding:"required"`
+}
+
+type UpdateBankAccountBalanceRequest struct{
+	Balance decimal.Decimal `json:"balance" binding:"required"`
+}

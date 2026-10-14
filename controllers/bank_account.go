@@ -88,3 +88,47 @@ func (c *Controllers) GetBankAccounts() gin.HandlerFunc{
 		)
 	}
 }
+
+func (c *Controllers) UpdateBankAccountStatus() gin.HandlerFunc{
+	return func(ctx *gin.Context) {
+		var request *dto.UpdateBankAccountStatusRequest
+		if err := ctx.ShouldBindJSON(&request); err!=nil{
+			ctx.JSON(http.StatusBadRequest, err)
+		}
+
+		bankAccountID := ctx.Param("bank_account_id")
+		parsedBankAccountID, errP := uuid.Parse(bankAccountID)
+		if errP != nil{
+			ctx.JSON(http.StatusBadRequest, errP)
+		}
+
+		updatedBankAccount, errUBA := c.Services.UpdateBankAccountStatus(ctx, parsedBankAccountID, request.Status)
+		if errUBA != nil{
+			ctx.JSON(http.StatusInternalServerError, errUBA)
+		}
+
+		ctx.JSON(http.StatusOK, updatedBankAccount)
+	}
+}
+
+func (c *Controllers) UpdateBankAccountBalance() gin.HandlerFunc{
+	return func(ctx *gin.Context) {
+		var request *dto.UpdateBankAccountBalanceRequest
+		if err := ctx.ShouldBindJSON(&request); err!=nil{
+			ctx.JSON(http.StatusBadRequest, err)
+		}
+
+		bankAccountID := ctx.Param("bank_account_id")
+		parsedBankAccountID, errP := uuid.Parse(bankAccountID)
+		if errP != nil{
+			ctx.JSON(http.StatusBadRequest, errP)
+		}
+
+		updatedBankAccount, errUBA := c.Services.UpdateBankAccountBalance(ctx, parsedBankAccountID, request.Balance)
+		if errUBA != nil{
+			ctx.JSON(http.StatusInternalServerError, errUBA)
+		}
+
+		ctx.JSON(http.StatusOK, updatedBankAccount)
+	}
+}
