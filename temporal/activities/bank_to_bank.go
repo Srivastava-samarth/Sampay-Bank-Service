@@ -251,7 +251,7 @@ func (r *Registry) PublishBankTransferCompleted(
 		return fmt.Errorf("outbound event not found: %s", outgoingEventPayload.EventID)
 	}
 
-	jsonPayload, err := json.Marshal(event.Payload)
+	jsonPayload, err := json.Marshal(outgoingEventPayload)
 	if err != nil {
 		return fmt.Errorf("marshal outbound event payload: %w", err)
 	}
