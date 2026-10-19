@@ -1,6 +1,6 @@
 # SamPay Banking Service
 
-A standalone banking backend service built as part of **SamPay**, a fintech learning project.
+A standalone banking backend service built as part of **SamPay**, a fintech project.
 
 The service is responsible for bank-side operations such as bank accounts, transfers, vaults, and banking ledger management. It communicates with SamPay asynchronously using **NATS JetStream** and uses **Temporal** for reliable workflow orchestration.
 
