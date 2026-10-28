@@ -1,268 +1,234 @@
+
 # SamPay Banking Service
 
-A standalone banking backend service built as part of **SamPay**, a fintech project.
+A standalone banking backend built in Go as part of the SamPay fintech platform.
 
-The service is responsible for bank-side operations such as bank accounts, transfers, vaults, and banking ledger management. It communicates with SamPay asynchronously using **NATS JetStream** and uses **Temporal** for reliable workflow orchestration.
-
----
-
-## Tech Stack
-
-* **Go**
-* **Gin**
-* **GORM**
-* **PostgreSQL**
-* **NATS JetStream**
-* **Temporal**
-* **Docker**
-
----
+The Banking Service manages bank accounts, transfers, vaults, and banking ledger operations. It communicates asynchronously with the Payment Service through NATS JetStream and uses Temporal for workflow orchestration.
 
 ## Architecture
 
+SamPay and the Banking Service operate as independent services, each owning its data and business logic.
+
 ```text
-                    ┌───────────────┐
-                    │    SamPay     │
-                    │               │
-                    │ Wallets       │
-                    │ Payments      │
-                    │ Merchants     │
-                    │ Payouts       │
-                    └───────┬───────┘
-                            │
-                       NATS JetStream
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │   Banking     │
-                    │   Service     │
-                    │               │
-                    │ Bank Accounts │
-                    │ Transfers     │
-                    │ Vaults        │
-                    │ Ledger        │
-                    │ Events        │
-                    └───────┬───────┘
-                            │
-                            ▼
-                       PostgreSQL
+                 ┌───────────────────────────┐
+                 │       Payment Service     │
+                 │                           │
+                 │  Merchants & Wallets      │
+                 │  Payments & Refunds       │
+                 │  Payouts & Settlements    │
+                 │  Temporal Workflows       │
+                 └─────────────┬─────────────┘
+                               │
+                     NATS JetStream
+                    Commands & Events
+                               │
+                               ▼
+                 ┌───────────────────────────┐
+                 │      Banking Service      │
+                 │                           │
+                 │  Bank Accounts            │
+                 │  Transfer Processing      │
+                 │  Vault Operations         │
+                 │  Banking Ledger           │
+                 │  Event Processing         │
+                 └─────────────┬─────────────┘
+                               │
+                               ▼
+                       ┌──────────────┐
+                       │  PostgreSQL  │
+                       └──────────────┘
 ```
 
 ### Service Boundaries
 
-**SamPay owns**
+**Payment Service owns:**
+- Merchants
+- Wallets
+- Payments and refunds
+- Payouts and settlements
+- Payment orchestration
 
-* Merchants
-* Wallets
-* Payments
-* Payouts
-* Refunds
-* Settlements
+**Banking Service owns:**
+- Bank accounts
+- Bank transfers
+- Bank-side debit and credit operations
+- Vaults
+- Banking ledger
+- Banking events
 
-**Banking Service owns**
+Each service owns its database. Cross-service communication happens through NATS messages rather than direct database access.
 
-* Bank accounts
-* Bank transfers
-* Bank-side debit/credit operations
-* Vaults
-* Banking ledger
-* Banking events
+### Communication Flow
 
-The services do not directly access each other's databases.
+1. The Payment Service publishes a banking command to NATS JetStream.
+2. The Banking Service consumes and processes the command.
+3. The Banking Service persists the resulting state and publishes a result event.
+4. The Payment Service consumes the event and continues its business workflow.
 
----
+Temporal orchestrates long-running workflows, while PostgreSQL transactions protect related banking state changes.
+
+## Tech Stack
+
+- Go
+- Gin
+- GORM
+- PostgreSQL
+- NATS JetStream
+- Temporal
+- Docker
 
 ## Features
 
-* Bank account creation
-* Bank-to-bank transfers
-* Wallet-to-bank transfers
-* Bank-to-wallet transfers
-* Bank-to-vault transfers
-* Double-entry-style banking ledger
-* Event-based service communication
-* Event idempotency
-* HTTP idempotency
-* Temporal workflows
-* PostgreSQL transactions
-* Row-level locking for concurrent balance updates
-* NATS JetStream durable messaging
-* Retry and failure handling
+### Banking Operations
 
----
+- Bank account creation
+- Bank-to-bank transfers
+- Wallet-to-bank transfers
+- Bank-to-wallet transfers
+- Bank-to-vault transfers
+- Banking ledger management
 
-## Event Flow
+### Reliability and Consistency
 
-Banking commands from SamPay are published to NATS:
+- PostgreSQL transactions
+- Row-level locking for concurrent balance updates
+- Event idempotency using unique event identifiers
+- HTTP idempotency
+- Durable NATS JetStream messaging
+- Temporal workflow orchestration
+- Retry and failure handling
+- Explicit success and failure events
 
-```text
-sampay.bank.account.create.requested
-sampay.bank.debit.requested
-sampay.bank.credit.requested
-sampay.bank.transfer.requested
-```
+## NATS JetStream Integration
 
-The Banking Service processes these commands and publishes the result:
+The Banking Service uses NATS JetStream for asynchronous communication with the Payment Service.
 
-```text
-bank.sampay.account.created
-bank.sampay.account.create.failed
+### Incoming Commands
 
-bank.sampay.debit.completed
-bank.sampay.debit.failed
+| Subject | Purpose |
+|---|---|
+| `sampay.bank.account.create.requested` | Request bank account creation |
+| `sampay.bank.debit.requested` | Request a debit operation |
+| `sampay.bank.credit.requested` | Request a credit operation |
+| `sampay.bank.transfer.requested` | Request a bank transfer |
 
-bank.sampay.credit.completed
-bank.sampay.credit.failed
+### Outgoing Events
 
-bank.sampay.transfer.completed
-bank.sampay.transfer.failed
-```
+| Subject | Purpose |
+|---|---|
+| `bank.sampay.account.created` | Account created |
+| `bank.sampay.account.create.failed` | Account creation failed |
+| `bank.sampay.debit.completed` | Debit completed |
+| `bank.sampay.debit.failed` | Debit failed |
+| `bank.sampay.credit.completed` | Credit completed |
+| `bank.sampay.credit.failed` | Credit failed |
+| `bank.sampay.transfer.completed` | Transfer completed |
+| `bank.sampay.transfer.failed` | Transfer failed |
+| `bank.sampay.account.create.duplicate` | Duplicate account request detected |
 
-Duplicate requests can result in a duplicate response event:
-
-```text
-bank.sampay.account.create.duplicate
-```
-
----
+JetStream provides durable messaging and redelivery. Application-level idempotency prevents repeated delivery from unintentionally repeating banking operations.
 
 ## Event Idempotency
 
-Every incoming event contains a unique `event_id`.
-
-Events are persisted before processing:
-
-```text
-pending
-   │
-   ▼
-processing
-   │
-   ├───────────────┐
-   ▼               ▼
-processed        failed
-```
-
-Duplicate events are detected using `event_id`.
+Incoming events contain a unique `event_id`. The Banking Service persists event-processing state to track execution and detect duplicate deliveries.
 
 ```text
 Incoming Event
-      │
-      ▼
-   event_id
-      │
-      ├── New
-      │    └── Process
-      │
-      └── Existing
-           ├── pending    → retry
-           ├── processing → ignore
-           ├── processed  → duplicate response
-           └── failed     → duplicate response
+      |
+      v
+ Check event_id
+      |
+      +---- New Event ------> Process
+      |                         |
+      |                         v
+      |                    Persist Result
+      |
+      +---- Existing Event --> Check State
+                                  |
+                     +------------+------------+
+                     |            |            |
+                  Pending     Processing    Processed
+                     |            |            |
+                   Retry        Ignore     Duplicate
+                                            Response
 ```
 
-This prevents the same banking operation from being executed multiple times.
+The event lifecycle includes:
 
----
+- `pending`
+- `processing`
+- `processed`
+- `failed`
 
-## Transfers
+Duplicate handling depends on the persisted state, helping prevent completed operations from executing again when messages are redelivered.
 
-Bank-to-bank transfers are executed inside a single PostgreSQL transaction.
+## Transfer Processing
+
+Bank-to-bank transfers use a PostgreSQL transaction to maintain consistency between account balances and ledger entries.
 
 ```text
-Create Transfer
-      │
-      ▼
+Transfer Request
+       |
+       v
 Temporal Workflow
-      │
-      ▼
-Lock Sender
-      │
-      ▼
-Lock Receiver
-      │
-      ▼
+       |
+       v
+Lock Sender Account
+       |
+       v
+Lock Receiver Account
+       |
+       v
 Validate Balance
-      │
-      ▼
+       |
+       v
 Debit Sender
-      │
-      ▼
+       |
+       v
 Credit Receiver
-      │
-      ▼
+       |
+       v
 Create Ledger Entries
-      │
-      ▼
-Complete Transfer
-      │
-      ▼
-Publish Completion Event
+       |
+       v
+Commit Transaction
+       |
+       v
+Publish Result Event
 ```
 
-Row-level locking is used to protect balances during concurrent transfers.
-
----
-
-## Project Structure
-
-```text
-.
-├── config/
-├── controllers/
-├── dto/
-├── models/
-├── repository/
-│   ├── bank_account.go
-│   ├── transfer.go
-│   ├── ledger_transaction.go
-│   ├── ledger_entry.go
-│   ├── event.go
-│   └── idempotency_key.go
-├── services/
-├── activities/
-├── workflows/
-├── nats/
-│   ├── nats.go
-│   ├── stream.go
-│   ├── publisher.go
-│   └── consumer.go
-├── migrations/
-├── .env.example
-├── main.go
-└── README.md
-```
-
----
+Row-level locking protects balances during concurrent transfers. Related database changes are committed together or rolled back together.
 
 ## Getting Started
 
 ### Prerequisites
 
-Make sure you have:
+- Go
+- Docker
+- PostgreSQL
+- NATS with JetStream enabled
+- Temporal Server
 
-* Go
-* Docker
-* PostgreSQL
-* NATS with JetStream
-* Temporal
+Ensure the required services are running and accessible before starting the Banking Service.
 
-### Clone
+### Clone the Repository
 
 ```bash
 git clone <repository-url>
 cd bank-service
 ```
 
-### Environment
+Replace `<repository-url>` with the actual repository URL.
 
-Create your environment file:
+### Configure Environment Variables
+
+Create a local environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Configure:
+Configure the required connection settings. For example:
 
 ```env
 DATABASE_URL=...
@@ -270,56 +236,52 @@ NATS_URL=nats://localhost:4222
 TEMPORAL_HOST=localhost:7234
 ```
 
-### Run the service
+Use the exact variable names and connection settings expected by the application.
+
+### Run the Service
 
 ```bash
 go run .
 ```
 
----
-
 ## Testing
 
-The project includes tests for:
+The test suite covers banking logic and reliability-sensitive behavior, including:
 
-* Banking business logic
-* Database operations
-* Event processing
-* Idempotency
-* Concurrent transfers
-* Temporal workflows
+- Banking business logic
+- Database operations
+- Event processing and idempotency
+- Concurrent transfers
+- Temporal workflows
+- Insufficient-balance scenarios
+- NATS redelivery
+- Workflow failures and retry behavior
 
-Additional real-world failure scenarios are tested against running infrastructure, including:
+Run the Go tests:
 
-* Duplicate events
-* Temporal unavailable
-* NATS redelivery
-* Failed workflows
-* Insufficient balance
-* Concurrent transfers
+```bash
+go test ./...
+```
 
----
+Tests that depend on PostgreSQL, NATS JetStream, or Temporal require the corresponding infrastructure to be running and correctly configured.
 
 ## Design Principles
 
-* **Clear service ownership**
-* **Transactional state changes**
-* **Idempotent event processing**
-* **Durable workflow execution**
-* **Explicit event contracts**
-* **Database-level concurrency control**
-* **No cross-service database access**
+- **Clear service ownership:** Each service controls its own data and business rules.
+- **Transactional consistency:** Related banking state changes are committed atomically.
+- **Concurrency safety:** Database-level locking protects balance updates.
+- **Idempotent processing:** Duplicate messages must not repeat completed banking operations.
+- **Durable messaging:** JetStream supports persistent delivery and redelivery.
+- **Workflow orchestration:** Temporal manages long-running business processes.
+- **Explicit contracts:** Commands and result events define communication between services.
+- **Failure handling:** Retries and failure outcomes are part of the system design.
 
----
+## Project Status
 
-## Status
+**Core banking workflows implemented; reliability testing and hardening ongoing.**
 
-🚧 **In Development**
-
-Core banking workflows are implemented and the service is currently being hardened through failure, retry, idempotency, and concurrency testing.
-
----
+The service supports bank account creation, banking transfers, ledger operations, and asynchronous integration with SamPay. Testing focuses on duplicate delivery, concurrent requests, and workflow or infrastructure failures.
 
 ## Related Project
 
-**SamPay** — the main fintech backend that integrates with the Banking Service.
+**SamPay** — the main fintech backend responsible for payment APIs, merchants, wallets, refunds, payouts, and coordination with the Banking Service.
