@@ -18,35 +18,6 @@ type ReconTimeRange struct {
 	EndTimestamp   time.Time
 }
 
-func (a *Registry) GetReconTimeRange(
-	ctx context.Context,
-) (*ReconTimeRange, error) {
-
-	location, err := time.LoadLocation("Asia/Kolkata")
-	if err != nil {
-		return nil, err
-	}
-
-	now := time.Now().In(location)
-
-	yesterday := now.AddDate(0, 0, -1)
-
-	startTimestamp := time.Date(
-		yesterday.Year(),
-		yesterday.Month(),
-		yesterday.Day(),
-		0, 0, 0, 0,
-		location,
-	)
-
-	endTimestamp := startTimestamp.AddDate(0, 0, 1)
-
-	return &ReconTimeRange{
-		StartTimestamp: startTimestamp,
-		EndTimestamp:   endTimestamp,
-	}, nil
-}
-
 func (a *Registry) GetLedgerTransactionsForRecon(
 	ctx context.Context,
 	timeRange *ReconTimeRange,
